@@ -229,6 +229,57 @@ LEVEL_FILES = [
 ]
 
 
+# The official HSK 3.1 word lists. Only levels 1–5 so far; words of higher
+# levels keep the level from the note's level field.
+# TODO: add words_level6.txt and words_level7-9.txt (same source) if needed.
+WORD_LEVEL_FILES = [
+    ("words_level1.txt", 1, "HSK 1"),
+    ("words_level2.txt", 2, "HSK 2"),
+    ("words_level3.txt", 3, "HSK 3"),
+    ("words_level4.txt", 4, "HSK 4"),
+    ("words_level5.txt", 5, "HSK 5"),
+]
+
+# Some decks were converted from traditional characters by a tool that
+# picked the wrong character (模煳 for 模糊, 着名 for 著名). Used only to
+# look a word up in the official lists; the note itself isn't changed.
+CONVERSION_FIXES = str.maketrans({"煳": "糊", "勐": "猛", "熘": "溜", "嵴": "脊", "噼": "劈"})
+WORD_FIXES = {"着名": "著名", "着作": "著作", "名着": "名著", "显着": "显著", "专着": "专著"}
+
+
+def expand_optional(word: str) -> list[str]:
+    """The list writes optional parts in brackets: 没（有） means both 没
+    and 没有, 有（一）点儿 means 有点儿 and 有一点儿."""
+    match = re.search(r"[（(](.*?)[）)]", word)
+    if not match:
+        return [word]
+    before, after = word[: match.start()], word[match.end():]
+    return expand_optional(before + after) + expand_optional(before + match.group(1) + after)
+
+
+def load_word_lists(folder: str) -> dict[str, tuple[int, str, str]]:
+    """Read the official word lists into {word: (level number, label, line)},
+    in list order. `line` is the word as listed (没（有） for both 没 and
+    没有). A word listed at two levels (得 dé and de) keeps the lower."""
+    levels = {}
+    for filename, level, label in WORD_LEVEL_FILES:
+        with open(os.path.join(folder, filename), encoding="utf-8") as file:
+            for line in file:
+                line = line.strip()
+                for word in expand_optional(line):
+                    if word:
+                        levels.setdefault(word, (level, label, line))
+    return levels
+
+
+def official_word(text: str, official_words: dict) -> str | None:
+    """`text` as spelled in the official lists, or None if it isn't there."""
+    for candidate in (text, WORD_FIXES.get(text, text), text.translate(CONVERSION_FIXES)):
+        if candidate in official_words:
+            return candidate
+    return None
+
+
 def load_level_lists(folder: str) -> dict[str, tuple[int, str]]:
     """Read the level files into {char: (level number, label)}.
 
@@ -274,6 +325,7 @@ def collect(
     meaning_fields: list[str] | None = None,
     classifiers: dict[str, list[str]] | None = None,
     well_known_days: int | None = None,
+    official_words: dict[str, tuple[int, str, str]] | None = None,
 ) -> Grid:
     """Read the collection and build the Grid (see the Grid class).
 
@@ -283,8 +335,12 @@ def collect(
         aren't in the deck are shown too (never studied).
       - official_levels None: a character's level is the lowest level of
         any word in the deck that contains it.
-    Word levels always come from the notes' level field: the official
-    lists only cover characters.
+    Where word levels come from:
+      - official_words given (from load_word_lists): a word on the
+        official lists gets its level from them. Official words the deck
+        doesn't have are added as never studied, with card_id 0 (no card).
+        Other words keep the level from the note's level field.
+      - official_words None: every word's level comes from the level field.
 
     Both views list HSK levels in order, then "Other": characters with no
     level that you have studied, and words with no level.
@@ -366,6 +422,7 @@ def collect(
     first_word = {}  # character -> first Word it appeared in (for "Other")
     own_word = {}  # character -> its own note's Word (学 for 学), if any
     char_words = {}  # character -> [(sort key, entry position), ...]
+    listed_in_deck = set()  # official list lines the deck has (没（有）)
     rows = col.db.execute("select id, mid, flds from notes order by id")
     for position, (note_id, notetype_id, fields) in enumerate(rows):
         if note_id not in note_status or notetype_id not in positions:
@@ -386,6 +443,11 @@ def collect(
             number = re.search(r"\d+", label)
             if number:
                 level = int(number.group())
+        if official_words is not None:
+            listed = official_word(text, official_words)
+            if listed is not None:
+                level, label, line = official_words[listed]
+                listed_in_deck.add(line)
 
         index = len(entries)
         entries.append(
@@ -461,7 +523,15 @@ def collect(
     if other:
         char_groups.append(("Other", other))
 
-    # 6. The same for words, by their own level field, in deck order.
+    # 6. Official words the deck doesn't have, so each level shows the
+    #    full official count. They have no card, so they can't be studied
+    #    here; they show which words the deck is missing.
+    for text, (level, label, line) in (official_words or {}).items():
+        if line not in listed_in_deck:
+            listed_in_deck.add(line)  # once per line: 没, not 没 and 没有
+            entries.append(Entry(Word(text, "", ""), UNSEEN, level, label, 0, 0, None, tuple(classifiers.get(text, ()))))
+
+    # 7. Words by level, in deck order.
     return Grid(char_groups, level_groups(entries), entries, tiles)
 
 
