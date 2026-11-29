@@ -29,6 +29,7 @@ How the add-on is split up
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import time
@@ -48,7 +49,7 @@ from . import deck_widget, grid_data, themes
 from .previewer import CharPreviewer
 from .settings import SettingsDialog, selected_decks
 
-# Folder with the official HSK 3.1 character lists, next to this file.
+# Folder with the official HSK 3.1 character and word lists, next to this file.
 DATA_FOLDER = os.path.join(os.path.dirname(__file__), "data", "hsk3.1")
 
 # The two ways to give characters a level (config key "levels").
@@ -94,6 +95,11 @@ body {
 body[data-font="song"] { --hz-font: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif; }
 /* Kai is drawn a little smaller than Hei at the same size. */
 body[data-font="kai"] { --hz-font: "Kaiti SC", "STKaiti", "KaiTi", "AR PL UKai CN", serif; --hz-k: 1.08; }
+/* Traditional characters: the same three styles in their Taiwan fonts,
+   which draw some strokes differently from the mainland ones. */
+body[data-script="trad"] { --hz-font: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; }
+body[data-script="trad"][data-font="song"] { --hz-font: "Songti TC", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", serif; }
+body[data-script="trad"][data-font="kai"] { --hz-font: "Kaiti TC", "BiauKai", "DFKai-SB", "AR PL UKai TW", serif; }
 body[data-size="s"] { --hz-s: .8; }
 body[data-size="l"] { --hz-s: 1.3; }
 body { margin: 1em 1.5em; }
@@ -144,6 +150,7 @@ h3 { margin: 1.2em 0 .3em; font-size: 1em; }
 .tile.w { font-size: calc(18px * var(--hz)); padding: 0 .4em; height: 1.9em; }
 .tile:hover { outline: 2px solid var(--fg, black); }
 .tile.hide { display: none; }
+.tile.none { cursor: default; background: none !important; outline: 1px dashed var(--fg-subtle, gray); color: var(--fg-subtle, gray) !important; }
 
 /* A red dot on tiles you keep forgetting. */
 .tile.weak::after {
@@ -299,11 +306,76 @@ const tip = document.getElementById("tip");
 const panel = document.getElementById("panel");
 const panelBody = document.getElementById("panel-body");
 
+// Simplified -> traditional (the 简 繁 switch). window.hgScript is the
+// table from data/traditional (see tools/make_traditional.py): c one
+// character, p words the characters alone get wrong (头发 -> 頭髮), a
+// every choice for a character (发 -> 發 髮), t traditional -> simplified.
+// The page is built in simplified; in traditional mode every text node is
+// converted, and its simplified text kept to switch back. Text you type or
+// paste (the Reading text) is left alone, see .noconv.
+const HG = window.hgScript || {c: {}, p: {}, a: {}, t: {}, n: 1};
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+function toTrad(text) {
+  let out = "";
+  for (let i = 0; i < text.length;) {
+    if (!HAN.test(text[i])) { out += text[i++]; continue; }
+    let hit = null;
+    for (let len = Math.min(HG.n, text.length - i); len >= 2; len--) {
+      hit = HG.p[text.substr(i, len)];
+      if (hit) { i += len; break; }
+    }
+    if (!hit) { hit = HG.c[text[i]] || text[i]; i++; }
+    out += hit;
+  }
+  return out;
+}
+function toSimp(text) {
+  let out = "";
+  for (const ch of text) out += HG.t[ch] || ch;
+  return out;
+}
+const isTrad = () => document.body.dataset.script === "trad";
+const original = new WeakMap();  // text node -> its simplified text
+function convertNode(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const trad = isTrad();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest(".noconv, script, style, textarea")) continue;
+    if (!original.has(node)) {
+      if (!trad || !HAN.test(node.data)) continue;
+      original.set(node, node.data);
+    }
+    const simp = original.get(node);
+    const want = trad ? toTrad(simp) : simp;
+    if (node.data !== want) node.data = want;
+  }
+}
+// Content added later (the character panel, Reading results) too.
+new MutationObserver((records) => {
+  if (!isTrad()) return;
+  for (const record of records) for (const node of record.addedNodes) {
+    const root = node.nodeType === 1 ? node : node.parentElement;  // a text node: its element
+    if (root && root.isConnected) convertNode(root);
+  }
+}).observe(document.body, {childList: true, subtree: true});
+function setScript(value) {
+  document.body.dataset.script = value;
+  convertNode(document.body);
+}
+if (isTrad()) convertNode(document.body);
+
 function hideTip() { tip.style.display = "none"; }
 document.addEventListener("mouseover", (event) => {
   const tile = event.target.closest("[data-tip]");
   if (!tile) return hideTip();
   tip.innerHTML = tile.dataset.tip;
+  if (isTrad()) {
+    // A character with several traditional forms: say which ones.
+    const simp = (original.get(tile.firstChild) ?? tile.textContent).trim();
+    const choices = !tile.classList.contains("w") && simp.length === 1 && HG.a[simp];
+    if (choices) tip.insertAdjacentHTML("beforeend", `<div class='ft'>Traditional: ${choices.split(" ").join(" / ")} (depends on the word)</div>`);
+  }
   tip.style.display = "block";
   const box = tile.getBoundingClientRect();
   const left = Math.min(box.left, window.innerWidth - tip.offsetWidth - 8);
@@ -320,6 +392,15 @@ function showPanel(html) {
   panel.querySelector(".box").scrollTop = 0;
 }
 function closePanel() { panel.style.display = "none"; hideTip(); }
+
+// The 简 繁 switch: convert the page now, let Python save it.
+document.addEventListener("click", (event) => {
+  const opt = event.target.closest("[data-hzscript]");
+  if (!opt) return;
+  setScript(opt.dataset.hzscript);
+  for (const o of document.querySelectorAll("[data-hzscript]")) o.classList.toggle("on", o === opt);
+  pycmd("script:" + opt.dataset.hzscript);
+});
 
 // Font and Size switches: change the page now, let Python save it.
 document.addEventListener("click", (event) => {
@@ -357,7 +438,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   const tile = event.target.closest("[data-click]");
-  if (!tile) return;
+  if (!tile || !tile.dataset.click) return;  // no card (a word your decks lack)
   hideTip();
   pycmd(event.shiftKey ? tile.dataset.shift : tile.dataset.click);
 });
@@ -384,7 +465,8 @@ function showCurrent() {
 }
 
 function runFind() {
-  const query = find.value.trim();
+  // Compared in simplified, so 學 finds 学 (and the page may show either).
+  const query = toSimp(find.value.trim());
   const q = query.toLowerCase();
   const view = document.body.dataset.view;
   document.body.classList.toggle("finding", !!query);
@@ -392,20 +474,20 @@ function runFind() {
   matches = [];
   if (view === "grammar") {
     for (const point of document.querySelectorAll(".gp")) {
-      const text = point.querySelector("summary").textContent.toLowerCase();
+      const text = toSimp(point.querySelector("summary").textContent).toLowerCase();
       const match = !q || text.includes(q);
       point.classList.toggle("hide", !match);
       if (q && match) { point.classList.add("hit"); matches.push(point); }
     }
   } else if (view === "measure") {
     for (const block of document.querySelectorAll(".mw")) {
-      const head = block.querySelector("summary").textContent.toLowerCase();
+      const head = toSimp(block.querySelector("summary").textContent).toLowerCase();
       const whole = !q || head.includes(q);
       let any = false;
       for (const row of block.querySelectorAll(".lv")) {
         let rowAny = false;
         for (const tile of row.querySelectorAll(".tile")) {
-          const match = whole || tile.textContent.includes(query);
+          const match = whole || toSimp(tile.textContent).includes(query);
           tile.classList.toggle("hide", !match);
           if (q && match && !whole) { tile.classList.add("hit"); matches.push(tile); }
           rowAny = rowAny || match;
@@ -419,7 +501,7 @@ function runFind() {
     }
   } else {
     for (const tile of document.querySelectorAll(".grid .tile")) {
-      const text = tile.textContent;
+      const text = toSimp(tile.textContent);
       const match = !query || text.includes(query) || (view === "chars" && query.includes(text));
       tile.classList.toggle("hide", !match);
       if (query && match) { tile.classList.add("hit"); matches.push(tile); }
@@ -526,10 +608,17 @@ LEVEL_NOTES = {
         "Hover a character to see that word."
     ),
 }
-WORD_LEVEL_NOTE = (
-    "Word levels come from each note's HSK level field. Words without one "
-    "are listed under Other."
-)
+WORD_LEVEL_NOTES = {
+    OFFICIAL: (
+        "HSK 1–5 levels come from the <b>official HSK 3.1 word list</b>; "
+        "official words missing from your decks are shown too, dashed. "
+        "Other words use each note's HSK level field, or go under Other."
+    ),
+    FROM_DECK: (
+        "Word levels come from each note's HSK level field. Words without one "
+        "are listed under Other."
+    ),
+}
 MEASURE_NOTE = (
     "Which measure word (classifier) each word takes, from <b>CC-CEDICT</b> "
     "(CC BY-SA 4.0). It marks mainly concrete nouns; a word that isn't listed "
@@ -663,7 +752,7 @@ def tile_hover(tile: grid_data.Tile, grid: grid_data.Grid, config: dict) -> str:
 
 def entry_hover(entry: grid_data.Entry, config: dict) -> str:
     """The hover box for one word."""
-    footer = [STATUS_NAMES[entry.status]]
+    footer = [STATUS_NAMES[entry.status] if entry.card_id else "No card in your decks (or only suspended ones)"]
     if entry.label:
         footer.append(entry.label)
     if entry.lapses >= config.get("weak_lapses", 3):
@@ -680,7 +769,7 @@ def entry_hover(entry: grid_data.Entry, config: dict) -> str:
 def tile_html(text: str, status: int, hover: str, click: str, shift: str, weak: bool, word: bool) -> str:
     """One tile. The hover box's HTML goes in an attribute, so it's escaped
     a second time here (the browser undoes that when reading it)."""
-    classes = f"tile s{status}" + (" w" if word else "") + (" weak" if weak else "")
+    classes = f"tile s{status}" + (" w" if word else "") + (" weak" if weak else "") + (" none" if not click else "")
     return (
         f"<span class='{classes}' data-tip='{escape(hover, quote=True)}' "
         f"data-click='{escape(click, quote=True)}' data-shift='{escape(shift, quote=True)}'>"
@@ -701,6 +790,8 @@ def entry_tile_html(entry: grid_data.Entry, config: dict, char: str = "") -> str
     through that character's words starting at this one."""
     weak = entry.status > grid_data.UNSEEN and entry.lapses >= config.get("weak_lapses", 3)
     click = f"cards:{char}:{entry.card_id}" if char else f"card:{entry.card_id}"
+    if not entry.card_id:
+        click = ""  # an official word your decks don't have: no card to show
     return tile_html(
         entry.word.text, entry.status, entry_hover(entry, config),
         click, f"search:{entry.word.text}", weak, word=True,
@@ -728,7 +819,11 @@ def body_font_js(config: dict) -> str:
     """Script that puts the saved font and size on the page body."""
     font = config.get("font", themes.DEFAULT_FONT)
     size = config.get("font_size", themes.DEFAULT_SIZE)
-    return f"document.body.dataset.font = {json.dumps(font)}; document.body.dataset.size = {json.dumps(size)};"
+    script = config.get("script", themes.DEFAULT_SCRIPT)
+    return (
+        f"document.body.dataset.font = {json.dumps(font)}; document.body.dataset.size = {json.dumps(size)};"
+        f" document.body.dataset.script = {json.dumps(script)};"
+    )
 
 
 def look_html(config: dict) -> str:
@@ -762,7 +857,24 @@ def font_html(config: dict) -> str:
         f"<span class='opt{' on' if value == size else ''}' data-hzsize='{value}' title='{escape(hint)}'>{label}</span>"
         for value, label, hint in themes.SIZE_CHOICES
     )
-    return f"<div class='hzopts'>Font{fonts} &nbsp;Size{sizes}</div>"
+    script = config.get("script", themes.DEFAULT_SCRIPT)
+    scripts = "".join(
+        f"<span class='opt{' on' if value == script else ''}' data-hzscript='{value}' title='{escape(hint)}'>{label}</span>"
+        for value, label, hint in themes.SCRIPT_CHOICES
+    )
+    return (
+        f"<div class='hzopts'>{scripts} &nbsp;Font{fonts} &nbsp;Size{sizes}</div>"
+        f"<script>window.hgScript = {traditional_json()};</script>"
+    )
+
+
+@functools.cache
+def traditional_json() -> str:
+    """The simplified -> traditional table (data/traditional), as JSON for
+    the page. Read once; it's about 260 KB."""
+    path = os.path.join(os.path.dirname(__file__), "data", "traditional", "traditional.json")
+    with open(path, encoding="utf-8") as file:
+        return file.read().replace("</", "<\\/")
 
 
 def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = None) -> str:
@@ -816,7 +928,7 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     parts.append("</div>")
 
     deck_text = ", ".join(escape(d) for d in decks) if decks else "all decks"
-    level_note = {CHARS: LEVEL_NOTES[levels], WORDS: WORD_LEVEL_NOTE, GRAMMAR: GRAMMAR_NOTE, MEASURE: MEASURE_NOTE, READING: READING_NOTE}[view]
+    level_note = {CHARS: LEVEL_NOTES[levels], WORDS: WORD_LEVEL_NOTES[levels], GRAMMAR: GRAMMAR_NOTE, MEASURE: MEASURE_NOTE, READING: READING_NOTE}[view]
     parts.append(
         f"<p class='note'>Decks: <b>{deck_text}</b><br>{level_note}<br>{CLICK_HINTS[view]}</p>"
     )
@@ -947,7 +1059,7 @@ def reading_html(grid: grid_data.Grid, config: dict) -> str:
     words = {}
     for entry in grid.entries:
         text = entry.word.text
-        if text and text not in words:
+        if text and text not in words and entry.card_id:
             words[text] = [entry.status, entry.label, entry.word.pinyin, entry.word.meaning, entry.card_id]
     longest = max((len(w) for w in words), default=1)
     data = json.dumps(
@@ -958,7 +1070,7 @@ def reading_html(grid: grid_data.Grid, config: dict) -> str:
         "<div class='reading'>"
         "<textarea id='text' rows='7' placeholder='Paste Chinese text here, then click Analyse.'></textarea>"
         "<div id='stats' class='counts'></div>"
-        "<div id='out' class='rtext'></div>"
+        "<div id='out' class='rtext noconv'></div>"
         "<div id='learn'></div>"
         "</div>"
         f"<script>window.hgReading = {data};</script>"
@@ -987,19 +1099,22 @@ READING_JS = r"""
 
   function analyse() {
     const text = box.value;
+    // Looked up in simplified, so a traditional text works too; shown as
+    // typed. toSimp keeps the length (one character for one).
+    const simp = toSimp(text);
     try { localStorage.setItem("hanziGridText", text); } catch (e) {}
     const html = [];
     const seen = {};  // word -> count, for the list of words to learn
     let i = 0, charsTotal = 0, charsKnown = 0, charsMissing = 0, wordsTotal = 0, wordsKnown = 0;
     const byStatus = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
     while (i < text.length) {
-      const ch = text[i];
+      const ch = simp[i];
       if (ch === "\n") { html.push("<br>"); i++; continue; }
-      if (!isHanzi(ch)) { html.push(esc(ch)); i++; continue; }
+      if (!isHanzi(ch)) { html.push(esc(text[i])); i++; continue; }
       // The longest word starting here that your decks contain.
       let word = null;
       for (let len = Math.min(data.longest, text.length - i); len >= 1; len--) {
-        const candidate = text.substr(i, len);
+        const candidate = simp.substr(i, len);
         if (data.words[candidate]) { word = candidate; break; }
       }
       if (word) {
@@ -1008,19 +1123,19 @@ READING_JS = r"""
         if (info[0] > 0) wordsKnown++;
         seen[word] = (seen[word] || 0) + 1;
         let inner = "";
-        for (const c of word) {
-          const s = data.chars[c] ?? 0;
+        for (let k = 0; k < word.length; k++) {
+          const s = data.chars[word[k]] ?? 0;
           charsTotal++; byStatus[s]++;
           if (s > 0) charsKnown++;
-          inner += `<span class='s${s}'>${esc(c)}</span>`;
+          inner += `<span class='s${s}'>${esc(text[i + k])}</span>`;
         }
         html.push(`<span class='rw' data-tip='${esc(tip(word, info))}' data-click='card:${info[4]}' data-shift='search:${esc(word)}'>${inner}</span>`);
         i += word.length;
       } else {
         charsTotal++;
         const s = data.chars[ch];
-        if (s === undefined) { charsMissing++; byStatus[0]++; html.push(`<span class='rw nx'>${esc(ch)}</span>`); }
-        else { byStatus[s]++; if (s > 0) charsKnown++; html.push(`<span class='rw s${s}' data-shift='search:${esc(ch)}' data-click='char:${esc(ch)}'>${esc(ch)}</span>`); }
+        if (s === undefined) { charsMissing++; byStatus[0]++; html.push(`<span class='rw nx'>${esc(text[i])}</span>`); }
+        else { byStatus[s]++; if (s > 0) charsKnown++; html.push(`<span class='rw s${s}' data-shift='search:${esc(ch)}' data-click='char:${esc(ch)}'>${esc(text[i])}</span>`); }
         i++;
       }
     }
@@ -1057,7 +1172,7 @@ READING_JS = r"""
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-read]");
     if (!button) return;
-    if (button.dataset.read === "sample") box.value = data.sample;
+    if (button.dataset.read === "sample") box.value = isTrad() ? toTrad(data.sample) : data.sample;
     if (button.dataset.read === "clear") box.value = "";
     analyse();
   });
@@ -1260,7 +1375,7 @@ class HanziGridDialog(QDialog):
         elif cmd.startswith("levels:"):
             self.config["levels"] = cmd[len("levels:"):]
             save_config(self.config)
-        elif cmd.startswith("font:") or cmd.startswith("font_size:"):
+        elif cmd.startswith("font:") or cmd.startswith("font_size:") or cmd.startswith("script:"):
             # Like theme: the page has switched already; just remember it.
             key, _, value = cmd.partition(":")
             self.config[key] = value
@@ -1405,6 +1520,7 @@ def collect(config: dict) -> grid_data.Grid:
         pinyin_field=config.get("pinyin_field", ""),
         meaning_fields=config.get("meaning_fields", []),
         official_levels=grid_data.load_level_lists(DATA_FOLDER) if use_official else None,
+        official_words=grid_data.load_word_lists(DATA_FOLDER) if use_official else None,
         classifiers=load_classifiers()["words"],
     )
 

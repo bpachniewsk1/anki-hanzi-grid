@@ -31,7 +31,9 @@ it, with a progress bar for each level.
 - **Five views.** *Characters* groups by the official HSK 3.1 character
   list (or by your deck's word levels; see below). *Words* shows one tile
   per word, grouped by the words' own HSK levels, which is what the exam
-  actually counts. *Measure words* groups words by the classifier they
+  actually counts: HSK 1–5 from the official HSK 3.1 word list (official
+  words your decks lack show as dashed tiles, so every level has its full
+  count), higher levels from the note's level field. *Measure words* groups words by the classifier they
   take (本 → 书, 课本, 杂志 …; from CC-CEDICT), by level inside, with the
   measure word's own tile and progress bar; or by level first. Hover boxes
   in every view show a word's measure word. *Grammar* lists the grammar points of each level (from
@@ -58,6 +60,15 @@ it, with a progress bar for each level.
   (sans: apps, websites, signs), Song 宋体 (serif: books, newspapers,
   exam papers) and Kai 楷体 (brush: textbooks, stroke order,
   handwriting); **Size S M L**. Both switch instantly and are remembered.
+- **Simplified or traditional**, next to Font: **简 繁** shows every hanzi
+  in the grid (tiles, hover boxes, character pages, measure words,
+  grammar examples) in simplified, as in your decks, or in traditional
+  characters, Taiwan standard (頭髮, 這裡, 為什麼), in Taiwan's fonts.
+  Words are converted as words, so 头发 becomes 頭髮, not 頭發; hovering a
+  character with several traditional forms (发 → 發 / 髮) lists them. Only
+  the display changes; levels and statuses still come from your
+  simplified cards. The Reading view and the Find box accept traditional
+  text as well as simplified, in either mode.
 - **Progress bars** for each level and for all levels together, with
   "studied", "mature", "well known" and "mastered" numbers, and **"+N this week"** for
   what you started in the last 7 days.
@@ -156,7 +167,7 @@ Click **⚙ Settings** in the grid, or select Hanzi Grid in
 | Decks | Decks to count. Subdecks are included. Tick nothing to count every deck. | `Anki xiehanzi` |
 | Levels | Official HSK 3.1 list, or from your decks' words. | Official HSK 3.1 list |
 | Word field | The field with the Chinese word (simplified characters). | `Simplified` |
-| HSK level field | The field with the word's HSK level, e.g. `HSK 3`. Only used for "from my deck's words". | `HskLevel` |
+| HSK level field | The field with the word's HSK level, e.g. `HSK 3`. Used for character levels with "from my deck's words", and for word levels not on the official HSK 1–5 word list. | `HskLevel` |
 | Pinyin field | Shown when hovering a character. | `Pinyin` |
 | Meaning field | Shown when hovering a character. If it's empty for a word, the second meaning field is used. Long meanings are cut at 120 characters. | `SimpleMeaning`, then `Definitions` |
 | Mature from | Interval in days from which a card counts as mature. | 21 days |
@@ -221,6 +232,22 @@ the official list for 3,079 of the 3,088 official characters:
   inconsistent here.
 - 6 official characters appear in no word in the deck: 著 糊 劈 溜 猛 脊.
 
+### Word levels
+
+With the official list (the default), a word on the **official HSK 3.1 word
+list** for levels 1–5 gets its level from it: 300, 200, 500, 1,000 and 1,600
+entries (3,600 in all; a few are listed twice for different readings, like
+得 dé and de, and 没（有） covers both 没 and 没有). Official words your
+decks don't have, or have only suspended, appear as dashed tiles you can't
+click, so you can see what's missing. Other words (HSK 6 and up, or not on
+the list) keep the level from the note's level field.
+
+The xiehanzi "New HSK (2025)" deck already follows this list: it has every
+HSK 1–5 word, at the same level. 模糊 and 著名 are in it with the level
+field empty, and 模糊 is spelled 模煳; Hanzi Grid still matches them.
+
+With "From my deck's words", every word's level comes from its level field.
+
 ### Other
 
 Characters you've studied that have no level are shown under **Other**.
@@ -241,9 +268,10 @@ of your collection.
 
 ## Known limits
 
-- Only simplified characters are counted (whatever the word field holds).
-- Word levels always come from the notes' level field; the official HSK
-  lists bundled with the add-on only cover characters.
+- Only simplified characters are counted (whatever the word field holds);
+  traditional is a display option, converted from simplified.
+- The official word list is bundled for HSK 1–5 only; HSK 6 and 7–9 word
+  levels come from the notes' level field.
 - Only one word field can be picked in Settings (the stored setting accepts
   a list).
 - In the Settings deck list, subdecks of a ticked deck show as unticked but
@@ -268,7 +296,8 @@ of your collection.
 | `settings.py` | The Settings window, built from standard Qt widgets. |
 | `config.json` / `config.md` | Default settings and a description of each key. |
 | `manifest.json` | Name, version and minimum Anki version, read when installing a `.ankiaddon` file. |
-| `data/hsk3.1/` | Official HSK 3.1 character lists, one file per level, with their source and license. |
+| `data/hsk3.1/` | Official HSK 3.1 character and word lists, one file per level, with their source and license. |
+| `data/traditional/` | The simplified → traditional table, made from OpenCC by `tools/make_traditional.py`; see `SOURCE.md` there. |
 | `build_ankiaddon.py` | Builds the `.ankiaddon` package into `build/`. |
 
 **Try local changes:** link this folder into Anki's add-on folder and restart
@@ -302,6 +331,12 @@ Stones, © 2025, licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), copied
 unchanged. Those files stay under CC BY-SA 4.0; see
 [data/hsk3.1/SOURCE.md](data/hsk3.1/SOURCE.md).
+
+The simplified → traditional table in `data/traditional/traditional.json`
+was made from the dictionaries of [OpenCC](https://github.com/BYVoid/OpenCC)
+(Open Chinese Convert) by Carbo Kuo (BYVoid) and contributors, licensed under the
+[Apache License 2.0](data/traditional/LICENSE-OpenCC.txt). See
+[data/traditional/SOURCE.md](data/traditional/SOURCE.md).
 
 The measure-word data in `data/classifiers/classifiers.json` was
 extracted from [CC-CEDICT](https://cc-cedict.org/), licensed under

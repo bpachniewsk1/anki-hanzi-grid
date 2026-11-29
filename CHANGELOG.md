@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.0 (2026-11-30)
+
+- **简 繁 switch** next to Font: show every hanzi in the grid in
+  simplified or in traditional characters (Taiwan standard, in Taiwan's
+  fonts). It switches instantly and is remembered (config `script`; also
+  in Settings). Words are converted as words (头发 → 頭髮), and hovering a
+  character with several traditional forms lists them (发 → 發 / 髮).
+  Conversion data from OpenCC (Apache 2.0).
+- The **Reading** view and the **Find** box accept traditional text too.
+
+- **Official HSK 3.1 word levels** for HSK 1–5 in the Words and Measure
+  words views (with the default "Official HSK 3.1 list" setting). Each
+  level now shows the full official word count: official words your decks
+  don't have (or have only suspended) appear as dashed tiles. Higher
+  levels still come from the note's level field.
+- Words spelled with a wrong conversion character in some decks (模煳 for
+  模糊) or with no level (著名) are matched to the official list.
+
 ## 1.11.0 (2026-11-24)
 
 - **Font and Size switches** next to Settings: every hanzi (tiles, hover

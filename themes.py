@@ -141,6 +141,14 @@ SIZE_CHOICES = [
 DEFAULT_FONT = "hei"
 DEFAULT_SIZE = "m"
 
+# Simplified or traditional characters (config "script"; the 简 繁 switch
+# next to Font). Traditional uses Taiwan's standard forms.
+SCRIPT_CHOICES = [
+    ("simp", "简", "Simplified characters, as in your decks"),
+    ("trad", "繁", "Traditional characters (Taiwan standard)"),
+]
+DEFAULT_SCRIPT = "simp"
+
 
 def theme(config: dict) -> dict:
     return THEMES.get(config.get("theme", DEFAULT_THEME), THEMES[DEFAULT_THEME])

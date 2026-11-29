@@ -165,6 +165,11 @@ class SettingsDialog(QDialog):
             self.font_size.addItem(hint, value)
         self.font_size.setCurrentIndex(max(0, self.font_size.findData(config.get("font_size", themes.DEFAULT_SIZE))))
         form.addRow("Hanzi size:", self.font_size)
+        self.script = QComboBox()
+        for value, label, hint in themes.SCRIPT_CHOICES:
+            self.script.addItem(hint, value)
+        self.script.setCurrentIndex(max(0, self.script.findData(config.get("script", themes.DEFAULT_SCRIPT))))
+        form.addRow("Characters:", self.script)
 
         # --- Deck list summary --------------------------------------------
         self.deck_widget = QCheckBox("Show a progress summary on the deck list")
@@ -179,7 +184,7 @@ class SettingsDialog(QDialog):
         qconnect(buttons.rejected, self.reject)
         form.addRow(buttons)
 
-        self.resize(460, 780)
+        self.resize(460, 810)
 
     def accept(self) -> None:
         """Save was clicked: copy the widgets' values into the config."""
@@ -205,6 +210,7 @@ class SettingsDialog(QDialog):
         self.config["theme"] = self.theme.currentData()
         self.config["font"] = self.font.currentData()
         self.config["font_size"] = self.font_size.currentData()
+        self.config["script"] = self.script.currentData()
 
         super().accept()  # closes the dialog
         self.on_save(self.config)  # __init__.py saves it and rebuilds the grid

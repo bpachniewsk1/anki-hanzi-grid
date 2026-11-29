@@ -14,5 +14,6 @@
   "deck_widget": true,
   "theme": "modern",
   "font": "hei",
-  "font_size": "m"
+  "font_size": "m",
+  "script": "simp"
 }
