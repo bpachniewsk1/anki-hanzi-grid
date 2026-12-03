@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.14.1 (2026-12-03)
+
+- **Measure words checked and rebuilt** from the current CC-CEDICT:
+  - each word's measure words now come from the reading on your card, so
+    地 read as the particle de no longer shows 片, and 行 xíng, 长 cháng
+    get none;
+  - when a measure word belongs to only one sense, the hover box says so
+    (带: "条 — for band; belt; girdle", not for "to carry");
+  - fixed wrong pinyin and glosses of measure words (页 is yè "page", not
+    xié "head"; 包, 张, 门 … no longer show a surname);
+  - 977 of the xiehanzi deck's words have measure words (was 920).
+
 ## 1.14.0 (2026-12-03)
 
 - **Cleaner layout**: segmented controls without labels, a compact legend,

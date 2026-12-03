@@ -85,6 +85,9 @@ class Entry(NamedTuple):
     up_at: int | None = None
     # When a card of the note first became mature, in ms (None: never).
     matured_at: int | None = None
+    # The sense the measure words are for, when the word has others too
+    # (带 "band; belt" takes 条, 带 "to carry" doesn't). "" otherwise.
+    classifier_sense: str = ""
 
 
 class Tile(NamedTuple):
@@ -327,6 +330,55 @@ def official_word(text: str, official_words: dict) -> str | None:
     return None
 
 
+TONE_MARKS = {
+    ch: (base, tone)
+    for base, marks in {"a": "āáǎà", "e": "ēéěè", "i": "īíǐì", "o": "ōóǒò", "u": "ūúǔù", "v": "ǖǘǚǜ"}.items()
+    for tone, ch in enumerate(marks, 1)
+}
+
+
+def pinyin_key(pinyin: str, numbered: bool) -> tuple[str, tuple[int, ...]]:
+    """("kuzi", (4,)) for "kù zi" or "ku4 zi5": the letters without tones
+    (ü as v) and the tones 1-4 in order (neutral tones left out)."""
+    letters, tones = [], []
+    text = pinyin.lower().replace("u:", "v").replace("ü", "v")
+    for ch in text:
+        if numbered and ch in "1234":
+            tones.append(int(ch))
+        elif ch in TONE_MARKS:
+            base, tone = TONE_MARKS[ch]
+            letters.append(base)
+            tones.append(tone)
+        elif "a" <= ch <= "z":
+            letters.append(ch)
+    return "".join(letters), tuple(tones)
+
+
+def pick_classifiers(readings: list, pinyin: str) -> tuple[tuple[str, ...], str]:
+    """The measure words for a word read as `pinyin` (tone marks), from its
+    classifiers.json readings [[cedict pinyin, [classifiers], sense], ...],
+    and the sense they're for ("" if they're for the whole word).
+
+    Only readings that match the card's pinyin count (行 háng, not xíng);
+    with no pinyin, all of them. If the tones don't match any reading (the
+    card may write tone changes, yí ge), the letters alone decide."""
+    if not readings:
+        return (), ""
+    chosen = readings
+    if pinyin.strip():
+        letters, tones = pinyin_key(pinyin, numbered=False)
+        keys = [pinyin_key(r[0], numbered=True) for r in readings]
+        chosen = [r for r, k in zip(readings, keys) if k == (letters, tones)]
+        if not chosen:
+            chosen = [r for r, k in zip(readings, keys) if k[0] == letters]
+    classifiers = []
+    for _, chars, _ in chosen:
+        classifiers.extend(c for c in chars if c not in classifiers)
+    senses = [r[2] for r in chosen]
+    sense = senses[0] if len(chosen) == 1 or len(set(senses)) == 1 else ""
+    return tuple(classifiers), sense
+
+
 def load_level_lists(folder: str) -> dict[str, tuple[int, str]]:
     """Read the level files into {char: (level number, label)}.
 
@@ -370,7 +422,7 @@ def collect(
     official_levels: dict[str, tuple[int, str]] | None = None,
     pinyin_field: str = "",
     meaning_fields: list[str] | None = None,
-    classifiers: dict[str, list[str]] | None = None,
+    classifiers: dict[str, list] | None = None,
     well_known_days: int | None = None,
     official_words: dict[str, tuple[int, str, str]] | None = None,
 ) -> Grid:
@@ -392,8 +444,9 @@ def collect(
     Both views list HSK levels in order, then "Other": characters with no
     level that you have studied, and words with no level.
 
-    `classifiers` maps words to their measure words (data/classifiers);
-    each Entry gets the ones for its word.
+    `classifiers` maps words to their readings and measure words
+    (data/classifiers); each Entry gets the ones for its word as read on
+    its card (see pick_classifiers).
     """
     classifiers = classifiers or {}
 
@@ -514,6 +567,7 @@ def collect(
                 listed_in_deck.add(line)
 
         index = len(entries)
+        word_classifiers, classifier_sense = pick_classifiers(classifiers.get(text, []), pinyin)
         entries.append(
             Entry(
                 word,
@@ -523,9 +577,10 @@ def collect(
                 note_card[note_id][1],
                 note_lapses[note_id],
                 note_studied.get(note_id),
-                tuple(classifiers.get(text, ())),
+                word_classifiers,
                 note_up.get(note_id),
                 note_matured.get(note_id),
+                classifier_sense,
             )
         )
 
@@ -598,7 +653,11 @@ def collect(
     for text, (level, label, line) in (official_words or {}).items():
         if line not in listed_in_deck:
             listed_in_deck.add(line)  # once per line: 没, not 没 and 没有
-            entries.append(Entry(Word(text, "", ""), UNSEEN, level, label, 0, 0, None, tuple(classifiers.get(text, ()))))
+            word_classifiers, classifier_sense = pick_classifiers(classifiers.get(text, []), "")
+            entries.append(Entry(
+                Word(text, "", ""), UNSEEN, level, label, 0, 0, None, word_classifiers,
+                classifier_sense=classifier_sense,
+            ))
 
     # 7. Words by level, in deck order.
     return Grid(char_groups, level_groups(entries), entries, tiles)

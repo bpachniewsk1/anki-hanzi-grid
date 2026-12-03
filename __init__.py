@@ -931,6 +931,9 @@ def entry_hover(entry: grid_data.Entry, config: dict) -> str:
     if entry.classifiers:
         meta = load_classifiers()["meta"]
         parts = " · ".join(f"{c} ({meta.get(c, ['', ''])[0]})" if meta.get(c, ["", ""])[0] else c for c in entry.classifiers)
+        if entry.classifier_sense:
+            sense = entry.classifier_sense
+            parts += f" — for {sense if len(sense) <= 40 else sense[:39].rstrip(' ;,') + '…'}"
         html += f"<div class='mn'>measure word: {escape(parts)}</div>"
     return html + f"<div class='ft'>{escape(' · '.join(footer))}</div>"
 
@@ -1170,7 +1173,8 @@ _classifiers = None  # the classifier data once loaded
 
 
 def load_classifiers() -> dict:
-    """{"words": {word: [classifiers]}, "meta": {classifier: [pinyin, gloss]}}."""
+    """{"words": {word: [[pinyin, [classifiers], sense], ...]},
+    "meta": {classifier: [pinyin, gloss]}}; see tools/make_classifiers.py."""
     global _classifiers
     if _classifiers is None:
         with open(CLASSIFIER_FILE, encoding="utf-8") as file:
