@@ -15,5 +15,6 @@
   "theme": "modern",
   "font": "hei",
   "font_size": "m",
-  "script": "simp"
+  "script": "simp",
+  "goal_level": 3
 }

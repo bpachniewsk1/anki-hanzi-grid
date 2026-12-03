@@ -152,6 +152,20 @@ h3 { margin: 1.2em 0 .3em; font-size: 1em; }
 .tile.hide { display: none; }
 .tile.none { cursor: default; background: none !important; outline: 1px dashed var(--fg-subtle, gray); color: var(--fg-subtle, gray) !important; }
 
+/* Tiles that moved up (to mature, well known or mastered) in the last 7
+   days: a green ring, pulsing twice when the grid opens. */
+.tile.up { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e; z-index: 1; }
+.grid .tile.up { animation: hg-up 1.4s ease-out 2; }
+@keyframes hg-up {
+  0% { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e, 0 0 0 4px rgba(34, 197, 94, .6); }
+  100% { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e, 0 0 0 12px rgba(34, 197, 94, 0); }
+}
+.counts .upw { color: #16a34a; font-weight: 600; }
+.goal { margin: .2em 0 1em; padding: .55em .8em; border-radius: 8px; background: var(--canvas-inset, #eef0f3); }
+.goal b { font-weight: 600; }
+.goal .eta { font-size: 1.15em; }
+.goal .why { color: var(--fg-subtle, gray); font-size: .9em; }
+
 /* A red dot on tiles you keep forgetting. */
 .tile.weak::after {
   content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px;
@@ -163,6 +177,7 @@ body[data-show="unseen"] .grid .tile:not(.s0) { display: none; }
 body[data-show="progress"] .grid .tile:not(.s1):not(.s2) { display: none; }
 body[data-show="mature"] .grid .tile:not(.s3):not(.s4):not(.s5) { display: none; }
 body[data-show="weak"] .grid .tile:not(.weak) { display: none; }
+body[data-show="up"] .grid .tile:not(.up) { display: none; }
 
 /* The hover box with pinyin and meaning. It's one box for the whole page,
    moved next to whichever tile the mouse is over (see JS below). */
@@ -594,6 +609,7 @@ SHOW_CHOICES = [
     ("progress", "In progress"),
     ("mature", "Mature+"),
     ("weak", "Weak"),
+    ("up", "Up this week"),
 ]
 
 # Shown under the switches, so it's always clear where the levels come from.
@@ -690,10 +706,13 @@ def progress(items, now_ms: int | None = None) -> str:
     total = len(items)
     counts = {s: 0 for s in STATUS_NAMES}
     this_week = 0
+    up_week = 0
     for item in items:
         counts[item.status] += 1
         if item.studied_at is not None and item.studied_at >= now_ms - WEEK_MS:
             this_week += 1
+        if moved_up(item, now_ms):
+            up_week += 1
     segments = "".join(
         f"<div class='s{s}' style='width:{percent(counts[s], total):.2f}%' "
         f"title='{STATUS_NAMES[s]}: {counts[s]}'></div>"
@@ -711,7 +730,93 @@ def progress(items, now_ms: int | None = None) -> str:
     )
     if this_week:
         numbers += f" · <span class='week'>+{this_week} this week</span>"
+    if up_week:
+        numbers += (
+            f" · <span class='upw' title='Became mature, well known or mastered in the last 7 days'>"
+            f"▲ {up_week} up this week</span>"
+        )
     return f"<div class='bar'>{segments}</div><div class='counts'>{numbers}</div>"
+
+
+def moved_up(item, now_ms: int) -> bool:
+    """Did this Tile or Entry become mature, well known or mastered (its
+    status now) in the last 7 days?"""
+    up_at = getattr(item, "up_at", None)
+    return item.status >= grid_data.MATURE and up_at is not None and up_at >= now_ms - WEEK_MS
+
+
+def up_text(item) -> list[str]:
+    """For a hover box: ["▲ mature on 1 Dec"] if it moved up this week."""
+    if not moved_up(item, int(time.time() * 1000)):
+        return []
+    day = time.localtime(item.up_at / 1000)
+    return [f"▲ {STATUS_NAMES[item.status].lower()} on {day.tm_mday} {MONTHS[day.tm_mon - 1]}"]
+
+
+# The goal line above the levels (config "goal_level"): when will every
+# word of HSK 1 to goal_level be mature, at your current pace?
+PACE_DAYS = 14  # new words per day, averaged over this many days
+DEFAULT_MATURE_AFTER = 35  # days from first answer to mature, if unknown
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def goal_html(grid: grid_data.Grid, config: dict, now_ms: int) -> str:
+    """The goal box: how many HSK 1–N words are mature, and a forecast of
+    the day all of them will be.
+
+    The forecast: the words you haven't started, at the number of new words
+    you started per day over the last 14 days, plus how long a word takes
+    you to become mature (the median over the words you started 30 to 150
+    days ago, counting those not mature yet as slowest; 35 days if there
+    are fewer than 10, or most aren't mature yet). Words in the list
+    that your decks lack (dashed tiles) can't be studied and aren't
+    counted.
+    """
+    goal = int(config.get("goal_level", 3) or 0)
+    if goal <= 0:
+        return ""
+    day = 24 * 60 * 60 * 1000
+    target = [e for e in grid.entries if e.card_id and e.level is not None and e.level <= goal]
+    if not target:
+        return ""
+    levels = "HSK 1" if goal == 1 else f"HSK 1–{goal}"
+    mature = sum(1 for e in target if e.status >= grid_data.MATURE)
+    head = (
+        f"<b>🎯 Goal: every {levels} word mature</b> · {mature} / {len(target)} "
+        f"({percent(mature, len(target)):.0f}%)"
+    )
+    if mature == len(target):
+        return f"<div class='goal'>{head} · <b class='eta'>reached 🎉</b></div>"
+
+    started = sum(1 for e in grid.entries if e.studied_at is not None and e.studied_at >= now_ms - PACE_DAYS * day)
+    pace = started / PACE_DAYS
+    # Words you started 30 to 150 days ago: how long each took to become
+    # mature, or "not yet" (infinite). Counting the ones not mature yet
+    # keeps the slow words in, so the median isn't too hopeful.
+    delays = sorted(
+        (e.matured_at - e.studied_at) / day if e.matured_at is not None else float("inf")
+        for e in grid.entries
+        if e.studied_at is not None and now_ms - 150 * day <= e.studied_at <= now_ms - 30 * day
+    )
+    mature_after = delays[len(delays) // 2] if len(delays) >= 10 else float("inf")
+    if mature_after == float("inf"):
+        mature_after = DEFAULT_MATURE_AFTER
+    unstarted = sum(1 for e in target if e.status == grid_data.UNSEEN)
+    if unstarted and not pace:
+        return f"<div class='goal'>{head}<br><span class='why'>Start new words to see when you'll get there.</span></div>"
+    if unstarted:
+        last_start = now_ms + unstarted / pace * day
+        pace_text = f"{pace:.0f} new words a day" if pace >= 1 else f"{pace:.1f} new words a day"
+        why = f"{unstarted} words still to start at {pace_text}, then about {mature_after:.0f} days until they're mature"
+    else:
+        last_start = max(e.studied_at or now_ms for e in target if e.status < grid_data.MATURE)
+        why = f"every word started; the last ones take about {mature_after:.0f} days to become mature"
+    eta = time.localtime(max(last_start + mature_after * day, now_ms + day) / 1000)
+    when = f"{eta.tm_mday} {MONTHS[eta.tm_mon - 1]} {eta.tm_year}"
+    return (
+        f"<div class='goal'>{head}<br>Forecast: <b class='eta'>about {when}</b> "
+        f"<span class='why'>({why}; based on your last {PACE_DAYS} days)</span></div>"
+    )
 
 
 def head_html(text: str, pinyin: str, meaning: str, highlight: str = "") -> str:
@@ -747,6 +852,7 @@ def tile_hover(tile: grid_data.Tile, grid: grid_data.Grid, config: dict) -> str:
         footer.append(f"{studied} / {len(tile.words)} words studied")
     if tile.lapses >= config.get("weak_lapses", 3):
         footer.append(f"forgotten {tile.lapses}× ({tile.lapsed_word})")
+    footer.extend(up_text(tile))
     return top + f"<div class='ft'>{escape(' · '.join(footer))}</div>"
 
 
@@ -757,6 +863,7 @@ def entry_hover(entry: grid_data.Entry, config: dict) -> str:
         footer.append(entry.label)
     if entry.lapses >= config.get("weak_lapses", 3):
         footer.append(f"forgotten {entry.lapses}×")
+    footer.extend(up_text(entry))
     word = entry.word
     html = head_html(word.text, word.pinyin, word.meaning)
     if entry.classifiers:
@@ -766,10 +873,13 @@ def entry_hover(entry: grid_data.Entry, config: dict) -> str:
     return html + f"<div class='ft'>{escape(' · '.join(footer))}</div>"
 
 
-def tile_html(text: str, status: int, hover: str, click: str, shift: str, weak: bool, word: bool) -> str:
+def tile_html(text: str, status: int, hover: str, click: str, shift: str, weak: bool, word: bool, up: bool = False) -> str:
     """One tile. The hover box's HTML goes in an attribute, so it's escaped
     a second time here (the browser undoes that when reading it)."""
-    classes = f"tile s{status}" + (" w" if word else "") + (" weak" if weak else "") + (" none" if not click else "")
+    classes = (
+        f"tile s{status}" + (" w" if word else "") + (" weak" if weak else "")
+        + (" none" if not click else "") + (" up" if up else "")
+    )
     return (
         f"<span class='{classes}' data-tip='{escape(hover, quote=True)}' "
         f"data-click='{escape(click, quote=True)}' data-shift='{escape(shift, quote=True)}'>"
@@ -781,7 +891,7 @@ def char_tile_html(tile: grid_data.Tile, grid: grid_data.Grid, config: dict) -> 
     weak = tile.status > grid_data.UNSEEN and tile.lapses >= config.get("weak_lapses", 3)
     return tile_html(
         tile.char, tile.status, tile_hover(tile, grid, config),
-        f"char:{tile.char}", f"search:{tile.char}", weak, word=False,
+        f"char:{tile.char}", f"search:{tile.char}", weak, word=False, up=moved_up(tile, int(time.time() * 1000)),
     )
 
 
@@ -794,7 +904,7 @@ def entry_tile_html(entry: grid_data.Entry, config: dict, char: str = "") -> str
         click = ""  # an official word your decks don't have: no card to show
     return tile_html(
         entry.word.text, entry.status, entry_hover(entry, config),
-        click, f"search:{entry.word.text}", weak, word=True,
+        click, f"search:{entry.word.text}", weak, word=True, up=moved_up(entry, int(time.time() * 1000)),
     )
 
 
@@ -888,6 +998,7 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     for status, name in STATUS_NAMES.items():
         parts.append(f"<span><span class='tile s{status}'></span>{name}</span>")
     parts.append(f"<span><span class='tile s2 weak'></span>Weak (forgotten {weak_from}+ times)</span>")
+    parts.append("<span><span class='tile s3 up'></span>Up this week</span>")
     parts.append("</div>")
 
     parts.append("<div class='switch'>")
@@ -965,6 +1076,7 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
             return True
 
     now_ms = int(time.time() * 1000)
+    parts.append(goal_html(grid, config, now_ms))
     parts.append("<h2>All levels</h2>")
     parts.append(progress([item for _, items in groups for item in items], now_ms))
 

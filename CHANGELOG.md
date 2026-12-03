@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0 (2026-12-03)
+
+- **Goal box** above the levels (Characters and Words views): how many
+  HSK 1–3 words are mature, and a forecast of the day all of them will be,
+  from your pace over the last 14 days and how fast your words become
+  mature. Choose the level or turn it off in Settings (config
+  `goal_level`).
+- **Up this week**: a green ring on tiles that became mature, well known
+  or mastered in the last 7 days, "▲ N up this week" in every progress
+  line, the date in the hover box, and an **Up this week** filter.
+
 ## 1.12.0 (2026-11-30)
 
 - **简 繁 switch** next to Font: show every hanzi in the grid in

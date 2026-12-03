@@ -80,6 +80,11 @@ class Entry(NamedTuple):
     lapses: int  # how often you forgot it (most among the note's cards)
     studied_at: int | None  # time of your first answer, in ms (None: never)
     classifiers: tuple[str, ...]  # its measure words, e.g. ("本", "册")
+    # When the note last rose to its current status, in ms; only for
+    # MATURE and better (None otherwise, or if unknown). "Up this week".
+    up_at: int | None = None
+    # When a card of the note first became mature, in ms (None: never).
+    matured_at: int | None = None
 
 
 class Tile(NamedTuple):
@@ -100,6 +105,7 @@ class Tile(NamedTuple):
     lapses: int  # most lapses among those words
     lapsed_word: str  # the word with that many lapses ("" if none)
     studied_at: int | None  # earliest first answer among those words
+    up_at: int | None = None  # when it rose to its current status (MATURE+)
 
 
 class Grid(NamedTuple):
@@ -154,14 +160,14 @@ class History(NamedTuple):
 
 
 def read_history(rows) -> History:
-    """Summarise one card's review log rows (type, ease, ivl), oldest first.
+    """Summarise one card's review log rows (type, ease, ivl, id), oldest first.
 
     Manual changes ("Set due date") are skipped, so pushing a card 180 days
     ahead doesn't make it mature. "Forget" (a manual change to interval 0)
     starts the card over.
     """
     answered, interval, streak = False, None, 0
-    for log_type, ease, ivl in rows:
+    for log_type, ease, ivl, *_ in rows:
         if log_type == LOG_MANUAL:
             if ivl == 0:
                 answered, interval, streak = False, None, 0
@@ -206,6 +212,12 @@ def card_status(
             return LEARNING  # answered in learning, then moved by hand
         interval = min(interval, history.interval)
         streak = history.streak
+    return review_status(interval, streak, mature_days, mastered_days, well_known_days)
+
+
+def review_status(interval: int, streak: int, mature_days: int, mastered_days: int,
+                  well_known_days: int | None = None) -> int:
+    """YOUNG … MASTERED for a card in review (see card_status)."""
     mastered_days = max(mastered_days, mature_days)
     if well_known_days is None:
         well_known_days = (mature_days + mastered_days) // 2
@@ -215,6 +227,41 @@ def card_status(
     if interval >= well_known_days and streak >= WELL_KNOWN_REVIEWS:
         return WELL_KNOWN
     return MATURE if interval >= mature_days else YOUNG
+
+
+def rise_times(rows, mature_days: int, mastered_days: int, well_known_days: int | None = None):
+    """Replay one card's review log (rows as for read_history) and return
+    ({MATURE: ms, WELL_KNOWN: ms, MASTERED: ms}, first_mature_ms): when the
+    card last rose to each status it still has (a status it dropped below
+    since isn't listed), and when it first became mature at all (None if
+    never). The times are the review log ids, which are timestamps in ms."""
+    answered, interval, streak = False, None, 0
+    since = {}
+    first_mature = None
+    for log_type, ease, ivl, log_id in rows:
+        if log_type == LOG_MANUAL:
+            if ivl == 0:
+                answered, interval, streak = False, None, 0
+                since = {}
+            continue
+        if log_type in (LOG_LEARN, LOG_REVIEW, LOG_RELEARN):
+            answered = True
+        if log_type in (LOG_LEARN, LOG_REVIEW, LOG_RELEARN, LOG_RESCHEDULED):
+            interval = ivl
+        if log_type == LOG_REVIEW:
+            streak = streak + 1 if ease > 1 else 0
+        if not answered or interval is None or interval <= 0:
+            level = LEARNING
+        else:
+            level = review_status(interval, streak, mature_days, mastered_days, well_known_days)
+        for status in (MATURE, WELL_KNOWN, MASTERED):
+            if level >= status:
+                since.setdefault(status, log_id)
+            else:
+                since.pop(status, None)
+        if level >= MATURE and first_mature is None:
+            first_mature = log_id
+    return since, first_mature
 
 
 # The official HSK 3.1 (2025 syllabus) character lists, one file per level.
@@ -361,12 +408,12 @@ def collect(
     card_filter += f" {'and' if card_filter else 'where'} queue != {QUEUE_SUSPENDED}"
     logs = {}  # card id -> [(type, ease, ivl), ...], oldest first
     query = (
-        "select cid, type, ease, ivl from revlog where cid in "
+        "select cid, type, ease, ivl, id from revlog where cid in "
         f"(select id from cards {card_filter} and type = {CARD_REVIEW}) "
         "order by cid, id"
     )
-    for card_id, log_type, ease, ivl in col.db.execute(query):
-        logs.setdefault(card_id, []).append((log_type, ease, ivl))
+    for card_id, log_type, ease, ivl, log_id in col.db.execute(query):
+        logs.setdefault(card_id, []).append((log_type, ease, ivl, log_id))
 
     # When each card was first answered (revlog ids are timestamps in ms).
     # Manual changes don't count, so a card moved with "Set due date"
@@ -382,16 +429,33 @@ def collect(
     note_card = {}  # note id -> (ord, card id) of the card to preview
     note_lapses = {}  # note id -> most lapses among its cards
     note_studied = {}  # note id -> earliest first answer (ms)
+    card_rise = {}  # card id -> ({status: ms it rose to it}, first mature ms)
     query = f"select id, nid, ord, type, ivl, lapses from cards {card_filter}"
     for card_id, note_id, card_ord, card_type, interval, lapses in col.db.execute(query):
         history = read_history(logs[card_id]) if card_id in logs else None
         status = card_status(card_type, interval, history, mature_days, mastered_days, well_known_days)
+        if card_id in logs:
+            card_rise[card_id] = (status, *rise_times(logs[card_id], mature_days, mastered_days, well_known_days))
         note_status[note_id] = max(note_status.get(note_id, UNSEEN), status)
         note_card[note_id] = min(note_card.get(note_id, (card_ord, card_id)), (card_ord, card_id))
         note_lapses[note_id] = max(note_lapses.get(note_id, 0), lapses)
         if card_id in first_answer:
             when = first_answer[card_id]
             note_studied[note_id] = min(note_studied.get(note_id, when), when)
+
+    # When each note rose to its status: the earliest among its cards that
+    # have that status now (the note had it from then on). And when the
+    # note first became mature.
+    note_up = {}  # note id -> ms
+    note_matured = {}  # note id -> ms
+    for card_id, note_id in col.db.execute(f"select id, nid from cards {card_filter}"):
+        if card_id not in card_rise:
+            continue
+        status, since, first_mature = card_rise[card_id]
+        if status >= MATURE and status == note_status[note_id] and status in since:
+            note_up[note_id] = min(note_up.get(note_id, since[status]), since[status])
+        if first_mature is not None:
+            note_matured[note_id] = min(note_matured.get(note_id, first_mature), first_mature)
 
     # 2. For each note type, find the position of the word field(s), the
     #    level field, the pinyin field and the meaning field(s). Notes store
@@ -460,6 +524,8 @@ def collect(
                 note_lapses[note_id],
                 note_studied.get(note_id),
                 tuple(classifiers.get(text, ())),
+                note_up.get(note_id),
+                note_matured.get(note_id),
             )
         )
 
@@ -496,9 +562,11 @@ def collect(
         status = char_status.get(char, UNSEEN)
         lowest = char_level[char][2] if char in char_level else first_word.get(char)
         words = tuple(i for _, i in sorted(char_words.get(char, [])))
-        lapses, lapsed_word, studied_at = 0, "", None
+        lapses, lapsed_word, studied_at, up_at = 0, "", None, None
         for i in words:
             entry = entries[i]
+            if entry.status == status and entry.up_at is not None:
+                up_at = min(up_at or entry.up_at, entry.up_at)
             if entry.lapses > lapses:
                 lapses, lapsed_word = entry.lapses, entry.word.text
             if entry.studied_at is not None:
@@ -512,6 +580,7 @@ def collect(
             lapses,
             lapsed_word,
             studied_at,
+            up_at if status >= MATURE else None,
         )
         tiles[char] = tile
         if char in levels:

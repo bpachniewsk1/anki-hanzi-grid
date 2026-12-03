@@ -170,6 +170,12 @@ class SettingsDialog(QDialog):
             self.script.addItem(hint, value)
         self.script.setCurrentIndex(max(0, self.script.findData(config.get("script", themes.DEFAULT_SCRIPT))))
         form.addRow("Characters:", self.script)
+        self.goal = QComboBox()
+        self.goal.addItem("Off", 0)
+        for level in range(1, 7):
+            self.goal.addItem(f"Every HSK 1–{level} word mature" if level > 1 else "Every HSK 1 word mature", level)
+        self.goal.setCurrentIndex(max(0, self.goal.findData(int(config.get("goal_level", 3) or 0))))
+        form.addRow("Goal:", self.goal)
 
         # --- Deck list summary --------------------------------------------
         self.deck_widget = QCheckBox("Show a progress summary on the deck list")
@@ -184,7 +190,7 @@ class SettingsDialog(QDialog):
         qconnect(buttons.rejected, self.reject)
         form.addRow(buttons)
 
-        self.resize(460, 810)
+        self.resize(460, 840)
 
     def accept(self) -> None:
         """Save was clicked: copy the widgets' values into the config."""
@@ -211,6 +217,7 @@ class SettingsDialog(QDialog):
         self.config["font"] = self.font.currentData()
         self.config["font_size"] = self.font_size.currentData()
         self.config["script"] = self.script.currentData()
+        self.config["goal_level"] = self.goal.currentData()
 
         super().accept()  # closes the dialog
         self.on_save(self.config)  # __init__.py saves it and rebuilds the grid
