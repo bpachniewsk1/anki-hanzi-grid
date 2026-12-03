@@ -103,33 +103,73 @@ body[data-script="trad"][data-font="kai"] { --hz-font: "Kaiti TC", "BiauKai", "D
 body[data-size="s"] { --hz-s: .8; }
 body[data-size="l"] { --hz-s: 1.3; }
 body { margin: 1em 1.5em; }
-.legend span { margin-right: 1.2em; white-space: nowrap; }
-.legend .tile { display: inline-flex; width: 1.2em; height: 1.2em; min-width: 0; font-size: 14px; vertical-align: middle; margin-right: .3em; cursor: default; }
-h2 { margin: 1.6em 0 .3em; font-size: 1.1em; }
+/* The controls, in a quiet neutral style: segmented groups (.seg) of
+   options, the current one raised; small muted text elsewhere. */
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif; font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: .2em 1em; font-size: 12px; color: var(--fg-subtle, gray); margin: .6em 0 .2em; }
+.legend span { white-space: nowrap; display: inline-flex; align-items: center; }
+.legend .tile { display: inline-flex; width: 10px; height: 10px; min-width: 0; font-size: 10px; border-radius: 3px; margin-right: .4em; cursor: default; }
+.legend .tile.weak::after { width: 4px; height: 4px; top: -2px; right: -2px; }
+h2 { margin: 1.6em 0 .3em; font-size: 15px; font-weight: 600; }
 h3 { margin: 1.2em 0 .3em; font-size: 1em; }
-.counts { color: var(--fg-subtle, gray); font-size: .9em; margin: .3em 0 .6em; }
-.counts .week { color: #2f8f57; font-weight: bold; }
-.note { color: var(--fg-subtle, gray); font-size: .9em; max-width: 44em; }
-.switch, .tools { margin: .8em 0 .2em; }
-.switch span, .switch button, .tools span.pill {
-  display: inline-block; padding: .2em .7em; margin-right: .3em; cursor: pointer;
-  border: 1px solid var(--border-subtle, #ccc); border-radius: 1em;
+.counts { color: var(--fg-subtle, gray); font-size: 12px; margin: .35em 0 .6em; }
+.note { color: var(--fg-subtle, gray); font-size: 12px; max-width: 44em; }
+.switch, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; margin: .6em 0 0; }
+.switch .right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+.seg {
+  display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px;
+  background: var(--canvas-inset, #f1f2f4); white-space: nowrap;
 }
-.switch .label, .tools .label { border: none; padding-left: 0; cursor: default; margin-left: .6em; }
-.switch .settings { float: right; background: none; color: inherit; font: inherit; }
-.switch .hzopts { float: right; margin-right: .6em; font-size: .9em; color: var(--fg-subtle, gray); white-space: nowrap; }
-.switch .hzopts span.opt { margin: 0 0 0 .25em; padding: .15em .55em; }
-.switch .hzopts .f-hei { font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif; }
-.switch .hzopts .f-song { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif; }
-.switch .hzopts .f-kai { font-family: "Kaiti SC", "STKaiti", "KaiTi", serif; }
-.switch .look { float: right; margin-right: .6em; font-size: .9em; color: var(--fg-subtle, gray); }
-.switch .look select { font: inherit; color: var(--fg, black); background: var(--canvas-elevated, white); border: 1px solid var(--border-subtle, #ccc); border-radius: 1em; padding: .15em .5em; }
-.switch span.on, .tools span.on { background: var(--fg, black); color: var(--canvas, white); cursor: default; }
-.tools input {
-  font: inherit; padding: .2em .6em; margin-left: .6em; width: 11em;
-  border: 1px solid var(--border-subtle, #ccc); border-radius: 1em;
-  background: var(--canvas-elevated, white); color: var(--fg, black);
+.seg > span {
+  padding: .25em .75em; border-radius: 6px; cursor: pointer; color: var(--fg-subtle, #555); font-weight: 500;
 }
+.seg > span:hover { color: var(--fg, black); }
+.seg > span.on {
+  background: var(--canvas, white); color: var(--fg, black); cursor: default;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .04);
+}
+.seg.hzs > span { padding: .25em .55em; }
+.seg .f-hei { font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.seg .f-song { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif; }
+.seg .f-kai { font-family: "Kaiti SC", "STKaiti", "KaiTi", serif; }
+.switch button.settings, .look select, .tools input {
+  font: inherit; color: var(--fg, black); background: var(--canvas, white);
+  border: 1px solid var(--border-subtle, #e2e4e8); border-radius: 8px; padding: .3em .75em;
+}
+.switch button.settings { cursor: pointer; font-weight: 500; }
+.switch button.settings:hover { background: var(--canvas-inset, #f1f2f4); }
+.tools input { width: 12em; }
+.tools .label { color: var(--fg-subtle, gray); font-size: 12px; }
+details.about { margin: .7em 0 0; font-size: 12px; color: var(--fg-subtle, gray); max-width: 46em; }
+details.about summary { cursor: pointer; list-style: none; }
+details.about summary::-webkit-details-marker { display: none; }
+details.about summary::before { content: "▸ "; }
+details.about[open] summary::before { content: "▾ "; }
+details.about p { margin: .4em 0 0; }
+
+/* Stat cards above the levels: goal, forecast, moved up this week. */
+.cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.2em 0 .4em; }
+.card {
+  flex: 1 1 13em; max-width: 22em; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--border-subtle, #e2e4e8); background: var(--canvas, white);
+}
+.card .k { font-size: 12px; color: var(--fg-subtle, gray); font-weight: 500; }
+.card .v { font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; line-height: 1.15; }
+.card .v small { font-size: 15px; font-weight: 500; color: var(--fg-subtle, gray); letter-spacing: 0; }
+.card .sub { font-size: 12px; color: var(--fg-subtle, gray); }
+.card .bar { height: 6px; margin-top: 8px; }
+.card .bar > div { background: #16a34a; }
+.toggle { display: inline-flex; align-items: center; gap: .5em; cursor: pointer; font-size: 12px; color: var(--fg-subtle, gray); user-select: none; }
+.toggle input { display: none; }
+.toggle .knob {
+  width: 30px; height: 17px; border-radius: 9px; background: var(--border-subtle, #d4d7dc); position: relative; transition: background .15s;
+}
+.toggle .knob::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+  background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s;
+}
+.toggle input:checked + .knob { background: #16a34a; }
+.toggle input:checked + .knob::after { transform: translateX(13px); }
 
 /* Progress bar: one coloured segment per status, side by side. Whatever
    is left over shows the grey track (= not studied yet). */
@@ -154,17 +194,13 @@ h3 { margin: 1.2em 0 .3em; font-size: 1em; }
 
 /* Tiles that moved up (to mature, well known or mastered) in the last 7
    days: a green ring, pulsing twice when the grid opens. */
-.tile.up { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e; z-index: 1; }
-.grid .tile.up { animation: hg-up 1.4s ease-out 2; }
+body[data-up="1"] .tile.up { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e; z-index: 1; }
+body[data-up="1"] .grid .tile.up { animation: hg-up 1.4s ease-out 2; }
 @keyframes hg-up {
   0% { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e, 0 0 0 4px rgba(34, 197, 94, .6); }
   100% { box-shadow: 0 0 0 2px var(--canvas, white), 0 0 0 4px #22c55e, 0 0 0 12px rgba(34, 197, 94, 0); }
 }
 .counts .upw { color: #16a34a; font-weight: 600; }
-.goal { margin: .2em 0 1em; padding: .55em .8em; border-radius: 8px; background: var(--canvas-inset, #eef0f3); }
-.goal b { font-weight: 600; }
-.goal .eta { font-size: 1.15em; }
-.goal .why { color: var(--fg-subtle, gray); font-size: .9em; }
 
 /* A red dot on tiles you keep forgetting. */
 .tile.weak::after {
@@ -407,6 +443,13 @@ function showPanel(html) {
   panel.querySelector(".box").scrollTop = 0;
 }
 function closePanel() { panel.style.display = "none"; hideTip(); }
+
+// The "Highlight them" switch for tiles that moved up this week.
+document.addEventListener("change", (event) => {
+  if (event.target.id !== "uptoggle") return;
+  document.body.dataset.up = event.target.checked ? "1" : "0";
+  pycmd("highlight_up:" + (event.target.checked ? "1" : "0"));
+});
 
 // The 简 繁 switch: convert the page now, let Python save it.
 document.addEventListener("click", (event) => {
@@ -697,7 +740,7 @@ def percent(part: int, whole: int) -> float:
     return 100 * part / whole if whole else 0
 
 
-def progress(items, now_ms: int | None = None) -> str:
+def progress(items, now_ms: int | None = None, show_up: bool = True) -> str:
     """A stacked bar (mastered, well known, mature, young, learning) plus a
     line of numbers, for a list of Tiles or Entries. Well known and
     mastered count as mature too, and mastered as well known.
@@ -705,12 +748,9 @@ def progress(items, now_ms: int | None = None) -> str:
     now_ms = now_ms if now_ms is not None else int(time.time() * 1000)
     total = len(items)
     counts = {s: 0 for s in STATUS_NAMES}
-    this_week = 0
     up_week = 0
     for item in items:
         counts[item.status] += 1
-        if item.studied_at is not None and item.studied_at >= now_ms - WEEK_MS:
-            this_week += 1
         if moved_up(item, now_ms):
             up_week += 1
     segments = "".join(
@@ -722,19 +762,13 @@ def progress(items, now_ms: int | None = None) -> str:
     mastered = counts[grid_data.MASTERED]
     well_known = counts[grid_data.WELL_KNOWN] + mastered
     mature = counts[grid_data.MATURE] + well_known
-    numbers = (
-        f"{studied} / {total} studied ({percent(studied, total):.0f}%) · "
-        f"{mature} mature ({percent(mature, total):.0f}%) · "
-        f"{well_known} well known ({percent(well_known, total):.0f}%) · "
-        f"{mastered} mastered ({percent(mastered, total):.0f}%)"
-    )
-    if this_week:
-        numbers += f" · <span class='week'>+{this_week} this week</span>"
-    if up_week:
-        numbers += (
-            f" · <span class='upw' title='Became mature, well known or mastered in the last 7 days'>"
-            f"▲ {up_week} up this week</span>"
-        )
+    numbers = f"{studied:,} / {total:,} studied · {mature:,} mature"
+    if well_known:
+        numbers += f" · {well_known:,} well known"
+    if mastered:
+        numbers += f" · {mastered:,} mastered"
+    if up_week and show_up:
+        numbers += f" · <span class='upw' title='Became mature, well known or mastered in the last 7 days'>▲ {up_week}</span>"
     return f"<div class='bar'>{segments}</div><div class='counts'>{numbers}</div>"
 
 
@@ -760,33 +794,33 @@ DEFAULT_MATURE_AFTER = 35  # days from first answer to mature, if unknown
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
-def goal_html(grid: grid_data.Grid, config: dict, now_ms: int) -> str:
-    """The goal box: how many HSK 1–N words are mature, and a forecast of
-    the day all of them will be.
+def goal_forecast(grid: grid_data.Grid, config: dict, now_ms: int) -> dict | None:
+    """How many HSK 1–N words are mature, and a forecast of the day all of
+    them will be (config "goal_level" N; None when it's 0 or there are no
+    such words).
 
     The forecast: the words you haven't started, at the number of new words
     you started per day over the last 14 days, plus how long a word takes
     you to become mature (the median over the words you started 30 to 150
     days ago, counting those not mature yet as slowest; 35 days if there
-    are fewer than 10, or most aren't mature yet). Words in the list
-    that your decks lack (dashed tiles) can't be studied and aren't
-    counted.
+    are fewer than 10, or most aren't mature yet). Words in the list that
+    your decks lack (dashed tiles) can't be studied and aren't counted.
+
+    Returns {"label", "mature", "total", "when" (text or ""), "why"}.
     """
     goal = int(config.get("goal_level", 3) or 0)
     if goal <= 0:
-        return ""
+        return None
     day = 24 * 60 * 60 * 1000
     target = [e for e in grid.entries if e.card_id and e.level is not None and e.level <= goal]
     if not target:
-        return ""
-    levels = "HSK 1" if goal == 1 else f"HSK 1–{goal}"
+        return None
+    label = "HSK 1" if goal == 1 else f"HSK 1–{goal}"
     mature = sum(1 for e in target if e.status >= grid_data.MATURE)
-    head = (
-        f"<b>🎯 Goal: every {levels} word mature</b> · {mature} / {len(target)} "
-        f"({percent(mature, len(target)):.0f}%)"
-    )
+    result = {"label": label, "mature": mature, "total": len(target), "when": "", "why": ""}
     if mature == len(target):
-        return f"<div class='goal'>{head} · <b class='eta'>reached 🎉</b></div>"
+        result.update(when="Reached", why=f"every {label} word is mature")
+        return result
 
     started = sum(1 for e in grid.entries if e.studied_at is not None and e.studied_at >= now_ms - PACE_DAYS * day)
     pace = started / PACE_DAYS
@@ -803,20 +837,48 @@ def goal_html(grid: grid_data.Grid, config: dict, now_ms: int) -> str:
         mature_after = DEFAULT_MATURE_AFTER
     unstarted = sum(1 for e in target if e.status == grid_data.UNSEEN)
     if unstarted and not pace:
-        return f"<div class='goal'>{head}<br><span class='why'>Start new words to see when you'll get there.</span></div>"
+        result["why"] = "start new words to see a forecast"
+        return result
     if unstarted:
         last_start = now_ms + unstarted / pace * day
-        pace_text = f"{pace:.0f} new words a day" if pace >= 1 else f"{pace:.1f} new words a day"
-        why = f"{unstarted} words still to start at {pace_text}, then about {mature_after:.0f} days until they're mature"
+        rate = f"{pace:.0f}" if pace >= 1 else f"{pace:.1f}"
+        why = f"{unstarted} to start at {rate} a day · mature in ~{mature_after:.0f} days"
     else:
         last_start = max(e.studied_at or now_ms for e in target if e.status < grid_data.MATURE)
-        why = f"every word started; the last ones take about {mature_after:.0f} days to become mature"
+        why = f"all started · mature in ~{mature_after:.0f} days"
     eta = time.localtime(max(last_start + mature_after * day, now_ms + day) / 1000)
-    when = f"{eta.tm_mday} {MONTHS[eta.tm_mon - 1]} {eta.tm_year}"
-    return (
-        f"<div class='goal'>{head}<br>Forecast: <b class='eta'>about {when}</b> "
-        f"<span class='why'>({why}; based on your last {PACE_DAYS} days)</span></div>"
+    result.update(when=f"{eta.tm_mday} {MONTHS[eta.tm_mon - 1]} {eta.tm_year}", why=why)
+    return result
+
+
+def cards_html(grid: grid_data.Grid, config: dict, items: list, now_ms: int) -> str:
+    """The stat cards above the levels: the goal, its forecast, and how many
+    tiles moved up this week, with the switch for their green rings."""
+    cards = []
+    goal = goal_forecast(grid, config, now_ms)
+    if goal:
+        width = percent(goal["mature"], goal["total"])
+        cards.append(
+            f"<div class='card'><div class='k'>{goal['label']} words mature</div>"
+            f"<div class='v'>{goal['mature']:,} <small>/ {goal['total']:,}</small></div>"
+            f"<div class='sub'>{width:.0f}% of the goal</div>"
+            f"<div class='bar'><div style='width:{width:.2f}%'></div></div></div>"
+        )
+        if goal["when"] or goal["why"]:
+            cards.append(
+                f"<div class='card'><div class='k'>Forecast</div>"
+                f"<div class='v'>{escape(goal['when']) or '–'}</div>"
+                f"<div class='sub' title='Based on your last {PACE_DAYS} days'>{escape(goal['why'])}</div></div>"
+            )
+    up = sum(1 for item in items if moved_up(item, now_ms))
+    checked = " checked" if config.get("highlight_up", True) else ""
+    cards.append(
+        "<div class='card'><div class='k'>Moved up this week</div>"
+        f"<div class='v'>{up:,}</div>"
+        f"<label class='toggle' title='A green ring on tiles that became mature, well known or mastered in the last 7 days'>"
+        f"<input type='checkbox' id='uptoggle'{checked}><span class='knob'></span>Highlight them</label></div>"
     )
+    return "<div class='cards'>" + "".join(cards) + "</div>"
 
 
 def head_html(text: str, pinyin: str, meaning: str, highlight: str = "") -> str:
@@ -915,13 +977,14 @@ def next_up_html(tiles_html: list[str]) -> str:
 
 
 def pills(choices, current: str, command: str) -> str:
-    """A row of round buttons; the current one is filled in."""
-    parts = []
+    """A segmented group of buttons; the current one is raised."""
+    parts = ["<span class='seg'>"]
     for value, text in choices:
         if value == current:
             parts.append(f"<span class='on'>{text}</span>")
         else:
             parts.append(f"<span data-cmd='{command}:{value}'>{text}</span>")
+    parts.append("</span>")
     return "".join(parts)
 
 
@@ -933,6 +996,7 @@ def body_font_js(config: dict) -> str:
     return (
         f"document.body.dataset.font = {json.dumps(font)}; document.body.dataset.size = {json.dumps(size)};"
         f" document.body.dataset.script = {json.dumps(script)};"
+        f" document.body.dataset.up = {json.dumps('1' if config.get('highlight_up', True) else '0')};"
     )
 
 
@@ -947,7 +1011,7 @@ def look_html(config: dict) -> str:
     )
     css = {value: themes.THEMES[value]["css"] for value, _ in themes.THEME_CHOICES}
     return (
-        f"<label class='look' title='Clear is safe for colour blindness'>Look <select id='look'>{options}</select></label>"
+        f"<label class='look' title='Look (Clear is safe for colour blindness)'><select id='look'>{options}</select></label>"
         f"<script>window.hgThemes = {json.dumps(css)};</script>"
     )
 
@@ -973,7 +1037,9 @@ def font_html(config: dict) -> str:
         for value, label, hint in themes.SCRIPT_CHOICES
     )
     return (
-        f"<div class='hzopts'>{scripts} &nbsp;Font{fonts} &nbsp;Size{sizes}</div>"
+        f"<span class='seg hzs noconv' title='Simplified or traditional'>{scripts}</span>"
+        f"<span class='seg hzs' title='Font'>{fonts}</span>"
+        f"<span class='seg' title='Size'>{sizes}</span>"
         f"<script>window.hgScript = {traditional_json()};</script>"
     )
 
@@ -994,54 +1060,51 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     decks = selected_decks(config)
     weak_from = config.get("weak_lapses", 3)
 
-    parts = ["<div class='legend'>"]
-    for status, name in STATUS_NAMES.items():
-        parts.append(f"<span><span class='tile s{status}'></span>{name}</span>")
-    parts.append(f"<span><span class='tile s2 weak'></span>Weak (forgotten {weak_from}+ times)</span>")
-    parts.append("<span><span class='tile s3 up'></span>Up this week</span>")
-    parts.append("</div>")
-
-    parts.append("<div class='switch'>")
-    parts.append("<button class='settings' data-cmd='settings'>⚙ Settings</button>")
-    parts.append(font_html(config))
-    parts.append(look_html(config))
-    parts.append("<span class='label'>View:</span>" + pills(VIEW_CHOICES, view, "view"))
+    parts = ["<div class='switch'>"]
+    parts.append(pills(VIEW_CHOICES, view, "view"))
     if view == CHARS:
-        parts.append("<span class='label'>Levels:</span>" + pills(LEVEL_CHOICES, levels, "levels"))
+        parts.append(pills(LEVEL_CHOICES, levels, "levels"))
     if view == MEASURE:
         measure_by = config.get("measure_by", "classifier")
-        parts.append("<span class='label'>Group by:</span>" + pills(MEASURE_CHOICES, measure_by, "measure_by"))
-    parts.append("</div>")
+        parts.append(pills(MEASURE_CHOICES, measure_by, "measure_by"))
+    parts.append("<span class='right'>")
+    parts.append(font_html(config))
+    parts.append(look_html(config))
+    parts.append("<button class='settings' data-cmd='settings'>Settings</button>")
+    parts.append("</span></div>")
 
     parts.append("<div class='tools'>")
     if view == GRAMMAR:
-        parts.append("<span class='pill' data-open='1'>Expand all</span><span class='pill' data-open='0'>Collapse all</span>")
-        parts.append("<span class='label'>Show:</span>")
+        parts.append("<span class='seg'><span class='pill' data-open='1'>Expand all</span><span class='pill' data-open='0'>Collapse all</span></span>")
+        parts.append("<span class='seg'>")
         for value, text in (("all", "All"), ("todo", "To do"), ("done", "Mastered")):
             on = " on" if value == "all" else ""
             parts.append(f"<span class='pill{on}' data-gshow='{value}'>{text}</span>")
-        parts.append("<span class='label'>Find:</span><input id='find' type='search' placeholder='过, 把, de, if …'><span id='hits' class='hits'></span>")
+        parts.append("</span><input id='find' type='search' placeholder='Find 过, 把, de, if …'><span id='hits' class='hits'></span>")
     elif view == READING:
-        parts.append("<span class='pill' data-read='analyse'>Analyse</span><span class='pill' data-read='sample'>Sample text</span><span class='pill' data-read='clear'>Clear</span>")
-    elif view == MEASURE:
-        parts.append("<span class='pill' data-open='1'>Expand all</span><span class='pill' data-open='0'>Collapse all</span>")
-        parts.append("<span class='label'>Show:</span>")
-        for value, text in SHOW_CHOICES:
-            on = " on" if value == "all" else ""
-            parts.append(f"<span class='pill{on}' data-show='{value}'>{text}</span>")
-        parts.append("<span class='label'>Find:</span><input id='find' type='search' placeholder='书 or 本'><span id='hits' class='hits'></span>")
+        parts.append("<span class='seg'><span class='pill' data-read='analyse'>Analyse</span><span class='pill' data-read='sample'>Sample text</span><span class='pill' data-read='clear'>Clear</span></span>")
     else:
-        parts.append("<span class='label'>Show:</span>")
+        if view == MEASURE:
+            parts.append("<span class='seg'><span class='pill' data-open='1'>Expand all</span><span class='pill' data-open='0'>Collapse all</span></span>")
+        parts.append("<span class='seg'>")
         for value, text in SHOW_CHOICES:
             on = " on" if value == "all" else ""
             parts.append(f"<span class='pill{on}' data-show='{value}'>{text}</span>")
-        parts.append("<span class='label'>Find:</span><input id='find' type='search' placeholder='学 or 学生'><span id='hits' class='hits'></span>")
+        hint = "书 or 本" if view == MEASURE else "学 or 学生"
+        parts.append(f"</span><input id='find' type='search' placeholder='Find {hint}'><span id='hits' class='hits'></span>")
+    parts.append("</div>")
+
+    parts.append("<div class='legend'>")
+    for status, name in STATUS_NAMES.items():
+        parts.append(f"<span><span class='tile s{status}'></span>{name}</span>")
+    parts.append(f"<span title='Forgotten {weak_from} or more times'><span class='tile s2 weak'></span>Weak</span>")
     parts.append("</div>")
 
     deck_text = ", ".join(escape(d) for d in decks) if decks else "all decks"
     level_note = {CHARS: LEVEL_NOTES[levels], WORDS: WORD_LEVEL_NOTES[levels], GRAMMAR: GRAMMAR_NOTE, MEASURE: MEASURE_NOTE, READING: READING_NOTE}[view]
     parts.append(
-        f"<p class='note'>Decks: <b>{deck_text}</b><br>{level_note}<br>{CLICK_HINTS[view]}</p>"
+        f"<details class='about'><summary>{deck_text} · about this view</summary>"
+        f"<p>{level_note}</p><p>{CLICK_HINTS[view]}</p></details>"
     )
 
     if view in (GRAMMAR, MEASURE, READING):
@@ -1076,9 +1139,10 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
             return True
 
     now_ms = int(time.time() * 1000)
-    parts.append(goal_html(grid, config, now_ms))
+    every = [item for _, items in groups for item in items]
+    parts.append(cards_html(grid, config, every, now_ms))
     parts.append("<h2>All levels</h2>")
-    parts.append(progress([item for _, items in groups for item in items], now_ms))
+    parts.append(progress(every, now_ms, show_up=False))
 
     for label, items in groups:
         # One section per level, so Find can hide the levels with no match.
@@ -1491,6 +1555,9 @@ class HanziGridDialog(QDialog):
             # Like theme: the page has switched already; just remember it.
             key, _, value = cmd.partition(":")
             self.config[key] = value
+            mw.addonManager.writeConfig(__name__, self.config)
+        elif cmd.startswith("highlight_up:"):
+            self.config["highlight_up"] = cmd.endswith(":1")
             mw.addonManager.writeConfig(__name__, self.config)
         elif cmd.startswith("theme:"):
             # The page has already switched its look; just remember it.

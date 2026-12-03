@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.14.0 (2026-12-03)
+
+- **Cleaner layout**: segmented controls without labels, a compact legend,
+  the explanations folded into "about this view", shorter progress lines
+  (no percentages; well known and mastered only when there are any).
+- **Stat cards** above the levels, larger and without emoji: the goal
+  (words mature of HSK 1–3), the forecast date, and "Moved up this week".
+- The green rings can be turned off with **Highlight them** in the "Moved
+  up this week" card (config `highlight_up`). Each level still shows "▲ N".
+- Removed "+N this week" from the progress lines; the forecast card shows
+  your pace instead.
+
 ## 1.13.0 (2026-12-03)
 
 - **Goal box** above the levels (Characters and Words views): how many

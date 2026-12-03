@@ -70,17 +70,17 @@ it, with a progress bar for each level.
   simplified cards. The Reading view and the Find box accept traditional
   text as well as simplified, in either mode.
 - **Progress bars** for each level and for all levels together, with
-  "studied", "mature", "well known" and "mastered" numbers, and **"+N this week"** for
-  what you started in the last 7 days.
-- **Goal and forecast**, above the levels: how many HSK 1–3 words are
-  mature, and the day all of them will be at your current pace ("about 13
+  "studied", "mature", "well known" and "mastered" numbers.
+- **Goal and forecast** cards, above the levels: how many HSK 1–3 words
+  are mature, and the day all of them will be at your current pace ("13
   Jan 2027"). The pace is the new words you started in the last 14 days;
   the time a word takes to become mature is the median over the words you
   started 30 to 150 days ago. Pick the level, or turn it off, in Settings.
-- **Up this week**: tiles that became mature, well known or mastered in
-  the last 7 days get a green ring (pulsing twice when the grid opens),
-  the progress lines say "▲ N up this week", hovering one says when, and
-  the **Up this week** filter shows only those.
+- **Moved up this week**: tiles that became mature, well known or
+  mastered in the last 7 days get a green ring (pulsing twice when the
+  grid opens; turn it off with **Highlight them** in the card), each level
+  says "▲ N", hovering one says when, and the **Up this week** filter
+  shows only those.
 - **Hover** a tile to see its pinyin and meaning.
 - **Click a character** to open its page: every word that contains it,
   grouped by level and coloured by status, with its own progress bar. Click

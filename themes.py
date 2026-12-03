@@ -36,14 +36,6 @@ CLEAR_COLOURS = {1: "#fde725", 2: "#5ec962", 3: "#21918c", 4: "#3b528b", 5: "#44
 MODERN_SHAPES = """
 body { font-size: 14px; }
 h2 { font-weight: 600; }
-.counts .week { color: #047857; background: #d1fae5; padding: .05em .55em; border-radius: 1em; }
-.switch span, .switch button, .tools span.pill {
-  border: none; background: var(--canvas-inset, #eef0f3); padding: .3em .85em; font-weight: 500;
-}
-.switch .label, .tools .label { background: none; font-weight: normal; }
-.switch .settings { background: var(--canvas-inset, #eef0f3); }
-.switch span.on, .tools span.on { background: var(--button-primary-bg, #2f6fed); color: #fff; }
-.tools input { border: none; background: var(--canvas-inset, #eef0f3); padding: .3em .8em; }
 .bar { height: 8px; border-radius: 4px; }
 .grid, .next { gap: 4px; }
 .tile { border-radius: 8px; font-weight: 500; transition: transform .08s; }
