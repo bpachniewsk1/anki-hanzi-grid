@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.15.0 (2026-12-10)
+
+- **Drill** view: 20 questions for HSK 1–4. Vocabulary 80% from the level
+  and 20% from lower ones (learning and young words most often): meaning
+  → word, word → meaning, tones, measure words. Grammar from the level's
+  points and lower: fill in the gap, word order, translation. Made offline
+  from your decks and the grammar notes.
+- **Share** button: saves a web page of the words you know for a tandem
+  partner, readable on a phone without Anki: numbers, "New this week: use
+  these with me", "Ask me about" by topic, all words by level, 简 繁.
+- **Everyday text you know**: the share of everyday Chinese your mature
+  words make up (word frequencies from wordfreq, CC BY-SA 4.0).
+- **Words over time** chart with milestones and the next one's date.
+- The summary bar counts HSK 1 to your goal; levels above it start folded.
+
 ## 1.14.1 (2026-12-03)
 
 - **Measure words checked and rebuilt** from the current CC-CEDICT:

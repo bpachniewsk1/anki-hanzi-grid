@@ -17,5 +17,6 @@
   "font_size": "m",
   "script": "simp",
   "goal_level": 3,
-  "highlight_up": true
+  "highlight_up": true,
+  "drill_level": 3
 }

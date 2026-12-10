@@ -76,6 +76,30 @@ it, with a progress bar for each level.
   Jan 2027"). The pace is the new words you started in the last 14 days;
   the time a word takes to become mature is the median over the words you
   started 30 to 150 days ago. Pick the level, or turn it off, in Settings.
+- **Everyday text you know**: how much of everyday Chinese is made of
+  your mature words, weighted by word frequency from wordfreq. For scale:
+  all 990 words of HSK 1–3 together make up about 44%, and every HSK
+  word about 76% (the rest is names and rarer words).
+- **Words over time**: a chart of the words you've studied and the ones
+  that became mature, week by week, with your milestones (100, 250, 500
+  … mature words; "HSK 1 words all mature") and the date of the next one.
+- **Levels above your goal start folded**, and the summary bar counts
+  HSK 1 to your goal, so HSK 7–9's 5,000 words don't make your progress
+  look tiny.
+- **Share**: saves one web page with the words you know, to send to a
+  tandem partner or teacher. It opens in any browser, also on a phone,
+  without Anki: your numbers, **"New this week: use these with me"**
+  (with pinyin and meaning), **"Ask me about"** (your words by topic:
+  food, travel, family …), and every word of your levels coloured by how
+  well you know it (tap for pinyin and meaning), with a 简 繁 switch.
+- **Drill**: 20 practice questions for HSK 1, 2, 3 or 4. 12 on
+  vocabulary, 80% from that level and 20% from lower ones, the words you
+  are still learning most often: meaning → word, word → meaning, the right
+  tones, the right measure word. 8 on grammar, from that level's points
+  (and some lower): fill in the gap, put the words in order, pick the
+  translation. Made on your computer from your decks and the Grammar
+  view's example sentences; a new drill is one click. Nothing is saved to
+  your cards.
 - **Moved up this week**: tiles that became mature, well known or
   mastered in the last 7 days get a green ring (pulsing twice when the
   grid opens; turn it off with **Highlight them** in the card), each level
@@ -299,6 +323,11 @@ of your collection.
 | `grid_data.py` | Reads notes and cards and builds the groups. No user interface code, so it can be tested outside Anki. |
 | `previewer.py` | The preview window, a small subclass of Anki's own card previewer. |
 | `deck_widget.py` | The summary under the deck list (built in the background and cached). |
+| `insights.py` | Text coverage, words over time, milestones and topics. |
+| `share.py` | The Share page. |
+| `drill.py` | The Drill view: question data and the script that makes the questions. |
+| `data/frequency/` | How common each HSK word is, from wordfreq; see `SOURCE.md` there. |
+| `data/topics.json` | Keywords for the everyday topics in "Ask me about". |
 | `themes.py` | The Modern, Seal, Ink, Clear and Classic looks: status colours and the CSS layered on the base style. |
 | `data/grammar/` | The grammar points and notes for the Grammar view; see `SOURCE.md` there. |
 | `data/classifiers/` | Which measure word each word takes, from CC-CEDICT; see `SOURCE.md` there. |
@@ -346,6 +375,12 @@ was made from the dictionaries of [OpenCC](https://github.com/BYVoid/OpenCC)
 (Open Chinese Convert) by Carbo Kuo (BYVoid) and contributors, licensed under the
 [Apache License 2.0](data/traditional/LICENSE-OpenCC.txt). See
 [data/traditional/SOURCE.md](data/traditional/SOURCE.md).
+
+The word frequencies in `data/frequency/frequency.json` come from
+[wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, licensed
+under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the
+file keeps that licence. See
+[data/frequency/SOURCE.md](data/frequency/SOURCE.md).
 
 The measure-word data in `data/classifiers/classifiers.json` was
 extracted from [CC-CEDICT](https://cc-cedict.org/), licensed under

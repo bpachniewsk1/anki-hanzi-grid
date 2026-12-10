@@ -32,6 +32,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import re
 import time
 from html import escape
 
@@ -39,13 +40,13 @@ import aqt
 from anki.collection import SearchNode
 from aqt import mw
 from aqt.operations import QueryOp
-from aqt.qt import QAction, QDialog, QVBoxLayout, qconnect
-from aqt.utils import disable_help_button, openLink, restoreGeom, saveGeom, showWarning, tooltip
+from aqt.qt import QAction, QDialog, QFileDialog, QVBoxLayout, qconnect
+from aqt.utils import disable_help_button, openLink, restoreGeom, saveGeom, showInfo, showWarning, tooltip
 from aqt.webview import AnkiWebView
 
 # A relative import: Anki loaded this folder as a package, so we can import
 # our other file from it.
-from . import deck_widget, grid_data, themes
+from . import deck_widget, drill, grid_data, insights, share, themes
 from .previewer import CharPreviewer
 from .settings import SettingsDialog, selected_decks
 
@@ -62,6 +63,7 @@ WORDS = "words"
 GRAMMAR = "grammar"
 MEASURE = "measure"
 READING = "reading"
+DRILL = "drill"
 
 # The measure-word data (see data/classifiers/SOURCE.md).
 CLASSIFIER_FILE = os.path.join(os.path.dirname(__file__), "data", "classifiers", "classifiers.json")
@@ -146,6 +148,29 @@ details.about summary::-webkit-details-marker { display: none; }
 details.about summary::before { content: "▸ "; }
 details.about[open] summary::before { content: "▾ "; }
 details.about p { margin: .4em 0 0; }
+
+/* The Words over time chart. */
+.card.wide { flex-basis: 100%; max-width: 46.5em; margin-bottom: .4em; }
+.chart { width: 100%; height: 150px; display: block; margin-top: 6px; overflow: visible; }
+.chart text { font-size: 10px; fill: var(--fg-subtle, gray); }
+.chart .axis { stroke: var(--border-subtle, #d4d7dc); }
+.chart .grid { stroke: var(--border-subtle, #e2e4e8); stroke-dasharray: 3 3; }
+.chart polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chart .studied { stroke: #94a3b8; }
+.chart .mature { stroke: #16a34a; }
+.chart .mature-area { fill: rgba(22, 163, 74, .12); }
+.chart .mark { fill: #16a34a; stroke: var(--canvas, white); stroke-width: 2; }
+.card .key { float: right; font-weight: normal; }
+.card .key i { display: inline-block; width: 10px; height: 3px; margin: 0 4px 2px 10px; vertical-align: middle; }
+.card .key .ks { background: #94a3b8; }
+.card .key .km { background: #16a34a; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--canvas-inset, #f1f2f4); color: var(--fg-subtle, #555); }
+.chip.next { background: rgba(22, 163, 74, .12); color: #15803d; }
+details.lvfold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: .8em; }
+details.lvfold > summary::-webkit-details-marker { display: none; }
+details.lvfold > summary h2::before { content: "▸ "; color: var(--fg-subtle, gray); }
+details.lvfold[open] > summary h2::before { content: "▾ "; }
 
 /* Stat cards above the levels: goal, forecast, moved up this week. */
 .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.2em 0 .4em; }
@@ -352,11 +377,7 @@ body.finding .next { display: none; }
 # escaped) into the #tip box and places the box below the tile, or above
 # it near the bottom of the window.
 # Python opens the character panel by calling showPanel(html).
-JS = """
-const tip = document.getElementById("tip");
-const panel = document.getElementById("panel");
-const panelBody = document.getElementById("panel-body");
-
+CONVERT_JS = """
 // Simplified -> traditional (the 简 繁 switch). window.hgScript is the
 // table from data/traditional (see tools/make_traditional.py): c one
 // character, p words the characters alone get wrong (头发 -> 頭髮), a
@@ -415,6 +436,14 @@ function setScript(value) {
   convertNode(document.body);
 }
 if (isTrad()) convertNode(document.body);
+"""
+
+JS = """
+const tip = document.getElementById("tip");
+const panel = document.getElementById("panel");
+const panelBody = document.getElementById("panel-body");
+
+${CONVERT}
 
 function hideTip() { tip.style.display = "none"; }
 document.addEventListener("mouseover", (event) => {
@@ -569,6 +598,7 @@ function runFind() {
   for (const sec of document.querySelectorAll(".lsec")) {
     sec.classList.toggle("hide", !!query && !sec.querySelector(".hit"));
   }
+  for (const m of matches) { const fold = m.closest("details.lvfold"); if (fold) fold.open = true; }
   if (!query) { hits.textContent = ""; current = -1; return; }
   if (!matches.length) { hits.textContent = "No matches"; current = -1; return; }
   current = 0;
@@ -628,6 +658,7 @@ document.addEventListener("click", (event) => {
   for (const point of document.querySelectorAll(".gp, .mw")) point.open = button.dataset.open === "1";
 });
 """
+JS = JS.replace("${CONVERT}", CONVERT_JS)
 
 
 # The switches at the top of the grid: (value, button text).
@@ -637,6 +668,7 @@ VIEW_CHOICES = [
     (MEASURE, "Measure words"),
     (GRAMMAR, "Grammar"),
     (READING, "Reading"),
+    (DRILL, "Drill"),
 ]
 MEASURE_CHOICES = [
     ("classifier", "Measure word"),
@@ -723,7 +755,17 @@ CLICK_HINTS = {
         "its card; Shift+click to open the Browser. A dotted underline marks "
         "characters that are in none of your decks."
     ),
+    DRILL: (
+        "Answer with a click or the keys 1–4; Enter goes on. Words you're "
+        "still learning come up most. Nothing is saved to your cards."
+    ),
 }
+DRILL_NOTE = (
+    "20 questions for one HSK level: 12 on vocabulary (80% from that level, "
+    "20% from lower ones; the words you've started first) and 8 on grammar "
+    "(points of that level and below, from the Grammar view). HSK 4 uses "
+    "the grammar of the HSK 4–5 band."
+)
 
 # A short text to try the Reading view with (written for the add-on).
 SAMPLE_TEXT = (
@@ -770,6 +812,49 @@ def progress(items, now_ms: int | None = None, show_up: bool = True) -> str:
     if up_week and show_up:
         numbers += f" · <span class='upw' title='Became mature, well known or mastered in the last 7 days'>▲ {up_week}</span>"
     return f"<div class='bar'>{segments}</div><div class='counts'>{numbers}</div>"
+
+
+def snapshot_html(grid: grid_data.Grid, config: dict, now_ms: int) -> str:
+    """The Share page (see share.py)."""
+    return share.build(
+        grid, config, now_ms, goal_forecast(grid, config, now_ms), themes.theme(config)["colours"],
+        CONVERT_JS, traditional_json(),
+    )
+
+
+def label_level(label: str) -> int | None:
+    """3 for "HSK 3", 7 for "HSK 7–9", None for "Other"."""
+    match = re.search(r"\d+", label)
+    return int(match.group()) if match else None
+
+
+def progress_numbers(items) -> str:
+    """"634 / 10,882 studied · 300 mature" for a list of tiles or words."""
+    studied = sum(1 for i in items if i.status > grid_data.UNSEEN)
+    mature = sum(1 for i in items if i.status >= grid_data.MATURE)
+    return f"{studied:,} / {len(items):,} studied · {mature:,} mature"
+
+
+def history_html(grid: grid_data.Grid, now_ms: int) -> str:
+    """The Progress card: words studied and mature over time, with your
+    milestones and the next one."""
+    points = insights.history(grid.entries, now_ms)
+    reached, upcoming = insights.milestones(grid.entries, now_ms)
+    chart = insights.chart_svg(points, reached)
+    if not chart:
+        return ""
+    chips = "".join(
+        f"<span class='chip' title='{insights.date_text(t)}'>{escape(label)} · {insights.date_text(t, year=False)}</span>"
+        for t, label in reached[-6:]
+    )
+    if upcoming:
+        name, when = upcoming
+        chips += f"<span class='chip next'>Next: {escape(name)}{' · ' + escape(when) if when else ''}</span>"
+    return (
+        "<div class='card wide'><div class='k'>Words over time "
+        "<span class='key'><i class='ks'></i>studied <i class='km'></i>mature</span></div>"
+        f"{chart}<div class='chips'>{chips}</div></div>"
+    )
 
 
 def moved_up(item, now_ms: int) -> bool:
@@ -870,6 +955,15 @@ def cards_html(grid: grid_data.Grid, config: dict, items: list, now_ms: int) -> 
                 f"<div class='v'>{escape(goal['when']) or '–'}</div>"
                 f"<div class='sub' title='Based on your last {PACE_DAYS} days'>{escape(goal['why'])}</div></div>"
             )
+    known = insights.coverage(grid.entries, grid_data.MATURE)
+    studied = insights.coverage(grid.entries, grid_data.LEARNING)
+    cards.append(
+        "<div class='card' title='How much of everyday Chinese text is made of words you know, "
+        "weighted by how common each word is (word frequencies from wordfreq)'>"
+        "<div class='k'>Everyday text you know</div>"
+        f"<div class='v'>{known:.0f}%</div>"
+        f"<div class='sub'>of words in everyday Chinese are your mature words · {studied:.0f}% with all you've studied</div></div>"
+    )
     up = sum(1 for item in items if moved_up(item, now_ms))
     checked = " checked" if config.get("highlight_up", True) else ""
     cards.append(
@@ -1073,6 +1167,7 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     parts.append("<span class='right'>")
     parts.append(font_html(config))
     parts.append(look_html(config))
+    parts.append("<button class='settings' data-cmd='share' title='Save a page of the words you know, to send to a tandem partner or teacher'>Share</button>")
     parts.append("<button class='settings' data-cmd='settings'>Settings</button>")
     parts.append("</span></div>")
 
@@ -1084,6 +1179,8 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
             on = " on" if value == "all" else ""
             parts.append(f"<span class='pill{on}' data-gshow='{value}'>{text}</span>")
         parts.append("</span><input id='find' type='search' placeholder='Find 过, 把, de, if …'><span id='hits' class='hits'></span>")
+    elif view == DRILL:
+        pass  # the drill has its own buttons
     elif view == READING:
         parts.append("<span class='seg'><span class='pill' data-read='analyse'>Analyse</span><span class='pill' data-read='sample'>Sample text</span><span class='pill' data-read='clear'>Clear</span></span>")
     else:
@@ -1104,11 +1201,21 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     parts.append("</div>")
 
     deck_text = ", ".join(escape(d) for d in decks) if decks else "all decks"
-    level_note = {CHARS: LEVEL_NOTES[levels], WORDS: WORD_LEVEL_NOTES[levels], GRAMMAR: GRAMMAR_NOTE, MEASURE: MEASURE_NOTE, READING: READING_NOTE}[view]
+    level_note = {CHARS: LEVEL_NOTES[levels], WORDS: WORD_LEVEL_NOTES[levels], GRAMMAR: GRAMMAR_NOTE, MEASURE: MEASURE_NOTE, READING: READING_NOTE, DRILL: DRILL_NOTE}[view]
     parts.append(
         f"<details class='about'><summary>{deck_text} · about this view</summary>"
         f"<p>{level_note}</p><p>{CLICK_HINTS[view]}</p></details>"
     )
+
+    if view == DRILL:
+        index, points = load_grammar()
+        level = int(config.get("drill_level", 3) or 3)
+        parts.append(f"<style>{drill.CSS}</style>{drill.html(level if level in drill.LEVELS else 3)}")
+        parts.append("<div id='tip'></div>")
+        parts.append(f"<script>window.hgDrill = {drill.data_json(grid, index, points)};</script>")
+        parts.append(f"<script>document.body.dataset.view = {json.dumps(view)};{body_font_js(config)}{JS}</script>")
+        parts.append(f"<script>{drill.JS}</script>")
+        return "".join(parts)
 
     if view in (GRAMMAR, MEASURE, READING):
         if view == GRAMMAR:
@@ -1144,12 +1251,31 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     now_ms = int(time.time() * 1000)
     every = [item for _, items in groups for item in items]
     parts.append(cards_html(grid, config, every, now_ms))
-    parts.append("<h2>All levels</h2>")
-    parts.append(progress(every, now_ms, show_up=False))
+    parts.append(history_html(grid, now_ms))
+
+    # The summary bar counts the levels up to your goal, so HSK 7–9's 5,000
+    # words don't make your progress look tiny; all levels are a line below.
+    goal = int(config.get("goal_level", 3) or 0)
+    if goal:
+        mine = [item for label, items in groups if (label_level(label) or 99) <= goal for item in items]
+        parts.append(f"<h2>{'HSK 1' if goal == 1 else f'HSK 1–{goal}'}</h2>")
+        parts.append(progress(mine, now_ms, show_up=False))
+        parts.append(f"<div class='counts'>All levels: {progress_numbers(every)}</div>")
+    else:
+        parts.append("<h2>All levels</h2>")
+        parts.append(progress(every, now_ms, show_up=False))
 
     for label, items in groups:
         # One section per level, so Find can hide the levels with no match.
-        parts.append(f"<section class='lsec'><h2>{escape(label)}</h2>")
+        # Levels well above your goal start folded, to keep the page short.
+        level = label_level(label)
+        folded = bool(goal) and (level is None or level > goal + 1)
+        parts.append("<section class='lsec'>")
+        if folded:
+            parts.append(f"<details class='lvfold'><summary><h2>{escape(label)}</h2>"
+                         f"<span class='counts'>{progress_numbers(items)}</span></summary>")
+        else:
+            parts.append(f"<h2>{escape(label)}</h2>")
         parts.append(progress(items, now_ms))
         # The next tiles to learn: the first ones you haven't studied, in
         # deck order (frequency order in the xiehanzi deck).
@@ -1157,7 +1283,7 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
         parts.append(next_up_html([render(i) for i in unseen[:NEXT_UP]]))
         parts.append("<div class='grid'>")
         parts.extend(render(item) for item in items)
-        parts.append("</div></section>")
+        parts.append("</div>" + ("</details>" if folded else "") + "</section>")
 
     parts.append(
         "<div id='panel'><div class='box'><button class='close' data-cmd='close' title='Close (Esc)'>×</button>"
@@ -1552,6 +1678,8 @@ class HanziGridDialog(QDialog):
         """Called when the page runs pycmd("...")."""
         if cmd == "settings":
             open_settings()
+        elif cmd == "share":
+            self.save_snapshot()
         elif cmd.startswith("levels:"):
             self.config["levels"] = cmd[len("levels:"):]
             save_config(self.config)
@@ -1559,6 +1687,9 @@ class HanziGridDialog(QDialog):
             # Like theme: the page has switched already; just remember it.
             key, _, value = cmd.partition(":")
             self.config[key] = value
+            mw.addonManager.writeConfig(__name__, self.config)
+        elif cmd.startswith("drill_level:"):
+            self.config["drill_level"] = int(cmd[len("drill_level:"):])
             mw.addonManager.writeConfig(__name__, self.config)
         elif cmd.startswith("highlight_up:"):
             self.config["highlight_up"] = cmd.endswith(":1")
@@ -1616,6 +1747,23 @@ class HanziGridDialog(QDialog):
         if not decks:
             return col.build_search_string(fields)
         return col.build_search_string(col.group_searches(*decks, joiner="OR"), fields)
+
+    def save_snapshot(self) -> None:
+        """Ask where to save the Share page, then write it there."""
+        now_ms = int(time.time() * 1000)
+        day = time.strftime("%Y-%m-%d")
+        default = os.path.join(os.path.expanduser("~/Desktop"), f"my-chinese-words-{day}.html")
+        path, _ = QFileDialog.getSaveFileName(self, "Save a page to share", default, "Web page (*.html)")
+        if not path:
+            return
+        html = snapshot_html(self.grid, self.config, now_ms)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(html)
+        showInfo(
+            f"Saved to {path}\n\nSend this file to your tandem partner: it opens in any web browser, "
+            "also on a phone, without Anki. Make a new one whenever you want to show your progress.",
+            parent=self,
+        )
 
     def open_panel(self, char: str) -> None:
         tile = self.grid.tiles.get(char)
