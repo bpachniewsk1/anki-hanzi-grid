@@ -1210,7 +1210,8 @@ def build_html(grid: grid_data.Grid, config: dict, grammar_done: set | None = No
     if view == DRILL:
         index, points = load_grammar()
         level = int(config.get("drill_level", 3) or 3)
-        parts.append(f"<style>{drill.CSS}</style>{drill.html(level if level in drill.LEVELS else 3)}")
+        pinyin = bool(config.get("drill_pinyin", True))
+        parts.append(f"<style>{drill.CSS}</style>{drill.html(level if level in drill.LEVELS else 3, pinyin)}")
         parts.append("<div id='tip'></div>")
         parts.append(f"<script>window.hgDrill = {drill.data_json(grid, index, points)};</script>")
         parts.append(f"<script>document.body.dataset.view = {json.dumps(view)};{body_font_js(config)}{JS}</script>")
@@ -1687,6 +1688,9 @@ class HanziGridDialog(QDialog):
             # Like theme: the page has switched already; just remember it.
             key, _, value = cmd.partition(":")
             self.config[key] = value
+            mw.addonManager.writeConfig(__name__, self.config)
+        elif cmd.startswith("drill_pinyin:"):
+            self.config["drill_pinyin"] = cmd.endswith(":1")
             mw.addonManager.writeConfig(__name__, self.config)
         elif cmd.startswith("drill_level:"):
             self.config["drill_level"] = int(cmd[len("drill_level:"):])

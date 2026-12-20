@@ -56,8 +56,9 @@ def data_json(grid: grid_data.Grid, grammar_index: list, grammar_points: dict) -
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
-def html(level: int) -> str:
-    """The view's page body (the script below fills it)."""
+def html(level: int, pinyin: bool = True) -> str:
+    """The view's page body (the script below fills it). `pinyin`: show
+    the pinyin under every Chinese prompt and answer from the start."""
     buttons = "".join(
         f"<span class='pill{' on' if n == level else ''}' data-dlevel='{n}'>HSK {n}</span>" for n in LEVELS
     )
@@ -65,6 +66,8 @@ def html(level: int) -> str:
         "<div class='drill'>"
         f"<div class='dtop'><span class='seg'>{buttons}</span>"
         "<button class='settings' id='dnew'>New drill</button>"
+        "<label class='toggle' title='Show the pinyin under the Chinese in every question'>"
+        f"<input type='checkbox' id='dpinyin'{' checked' if pinyin else ''}><span class='knob'></span>Pinyin</label>"
         "<span id='dprog' class='counts'></span></div>"
         "<div id='dcard' class='dcard'></div>"
         "</div>"
@@ -86,6 +89,8 @@ body[data-view="drill"] .legend { display: none; }
 .dcard .big { font-family: var(--hz-font); font-size: calc(40px * var(--hz)); margin: 6px 0; }
 .dcard .zh { font-family: var(--hz-font); font-size: calc(24px * var(--hz)); margin: 8px 0; }
 .dcard .hint { color: var(--fg-subtle, gray); font-size: 14px; }
+.dcard .pyl { color: var(--fg-subtle, gray); font-size: 16px; margin: -2px 0 6px; }
+.dopts .opy { display: block; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; color: var(--fg-subtle, gray); margin-top: 2px; }
 .dopts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .dopts button, .chunks button {
   font: inherit; text-align: left; padding: 10px 14px; border-radius: 10px; cursor: pointer;
@@ -190,11 +195,11 @@ JS = r"""
     if (kind === "toword") {
       const opts = shuffle([w, ...others(same.length > 6 ? same : pool, 3, [w], (x) => x[0])]);
       return {kind: "Which word means…", prompt: `<div class='q'>${esc(meaning)}</div>`, options: opts.map((x) => x[0]), hz: true,
-              answer: opts.indexOf(w), explain};
+              optPy: opts.map((x) => x[1]), answer: opts.indexOf(w), explain};
     }
     if (kind === "tomeaning") {
       const opts = shuffle([w, ...others(pool, 3, [w], (x) => x[2])]);
-      return {kind: "What does it mean?", prompt: `<div class='big'>${esc(text)}</div>`, options: opts.map((x) => x[2]),
+      return {kind: "What does it mean?", prompt: `<div class='big'>${esc(text)}</div>`, py: pinyin, options: opts.map((x) => x[2]),
               answer: opts.indexOf(w), explain};
     }
     if (kind === "tones") {
@@ -207,8 +212,8 @@ JS = r"""
     const right = realCl[0];
     const wrong = shuffle(D.classifiers.filter((c) => !cls.includes(c))).slice(0, 3);
     const opts = shuffle([right, ...wrong]);
-    return {kind: "Which measure word?", prompt: `<div class='zh'>一 ＿ ${esc(text)}</div><div class='hint'>${esc(meaning)}</div>`,
-            options: opts, hz: true, answer: opts.indexOf(right),
+    return {kind: "Which measure word?", prompt: `<div class='zh'>一 ＿ ${esc(text)}</div>`, py: pinyin,
+            after: `<div class='hint'>${esc(meaning)}</div>`, options: opts, hz: true, answer: opts.indexOf(right),
             explain: `<div class='zh'>一${esc(right)}${esc(text)}</div><div>${esc(pinyin)} · ${esc(meaning)}${cls.length > 1 ? " · also: " + esc(cls.filter((c) => c !== right).join(" ")) : ""}</div>`};
   }
 
@@ -227,15 +232,15 @@ JS = r"""
       const sameLen = keys.filter((k) => k.length === key.length);
       const wrong = shuffle(sameLen.length >= 3 ? sameLen : keys).slice(0, 3);
       const opts = shuffle([key, ...wrong]);
-      return {kind: "Fill in the gap", prompt: `<div class='zh'>${esc(zh.replace(key, "＿＿"))}</div><div class='hint'>${esc(en)}</div>`,
-              options: opts, hz: true, answer: opts.indexOf(key), explain};
+      return {kind: "Fill in the gap", prompt: `<div class='zh'>${esc(zh.replace(key, "＿＿"))}</div>`, py,
+              after: `<div class='hint'>${esc(en)}</div>`, options: opts, hz: true, answer: opts.indexOf(key), explain};
     }
     if (kind === "order") {
       return {kind: "Put the words in order", prompt: `<div class='q'>${esc(en)}</div>`, chunks: pieces, explain};
     }
     const all = pool.flatMap((x) => x[4]).filter((e) => e[2] !== en);
     const opts = shuffle([en, ...others(all, 3, [], (e) => e[2]).map((e) => e[2])]);
-    return {kind: "What does it mean?", prompt: `<div class='zh'>${esc(zh)}</div>`, options: opts, answer: opts.indexOf(en), explain};
+    return {kind: "What does it mean?", prompt: `<div class='zh'>${esc(zh)}</div>`, py, options: opts, answer: opts.indexOf(en), explain};
   }
 
   function makeDrill(level) {
@@ -261,6 +266,13 @@ JS = r"""
   window.hgMakeDrill = makeDrill;  // for tests
   let level = Number(document.querySelector("[data-dlevel].on")?.dataset.dlevel || 1);
   let questions = [], at = 0, score = 0, missed = [], answered = false, built = [];
+  const pinyinBox = document.getElementById("dpinyin");
+  const showPy = () => !pinyinBox || pinyinBox.checked;
+  if (pinyinBox) pinyinBox.addEventListener("change", () => {
+    pycmd("drill_pinyin:" + (pinyinBox.checked ? "1" : "0"));
+    // Redraw the question (not once it's answered: that would undo the answer).
+    if (!answered && at < questions.length) show();
+  });
 
   function start() {
     questions = makeDrill(level); at = 0; score = 0; missed = []; show();
@@ -274,9 +286,12 @@ JS = r"""
     if (at >= questions.length) return finish();
     const q = questions[at];
     let body = `<div class='kind'>${esc(q.kind)}</div>${q.prompt}`;
+    if (q.py && showPy()) body += `<div class='pyl'>${esc(q.py)}</div>`;
+    body += q.after || "";
     if (q.options) {
       body += "<div class='dopts'>" + q.options.map((o, i) =>
-        `<button class='${q.hz ? "hz" : ""}' data-opt='${i}'><span class='n'>${i + 1}</span>${esc(o)}</button>`).join("") + "</div>";
+        `<button class='${q.hz ? "hz" : ""}' data-opt='${i}'><span class='n'>${i + 1}</span>${esc(o)}` +
+        (q.optPy && showPy() ? `<span class='opy'>${esc(q.optPy[i])}</span>` : "") + "</button>").join("") + "</div>";
     } else {
       built = [];
       body += "<div class='chunks answer' id='built'></div><div class='chunks' id='pool'>" +

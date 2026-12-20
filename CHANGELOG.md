@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0 (2026-12-20)
+
+- **Traditional characters are now the default** for new installs (Taiwan
+  standard). The 简 繁 switch still changes it.
+- **Drill: pinyin shown from the start** under every Chinese prompt and
+  under Chinese answer choices (not in the tones question, where the pinyin
+  is the answer). A Pinyin switch next to New drill turns it off.
+
 ## 1.15.0 (2026-12-10)
 
 - **Drill** view: 20 questions for HSK 1–4. Vocabulary 80% from the level

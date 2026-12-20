@@ -139,7 +139,7 @@ SCRIPT_CHOICES = [
     ("simp", "简", "Simplified characters, as in your decks"),
     ("trad", "繁", "Traditional characters (Taiwan standard)"),
 ]
-DEFAULT_SCRIPT = "simp"
+DEFAULT_SCRIPT = "trad"
 
 
 def theme(config: dict) -> dict:

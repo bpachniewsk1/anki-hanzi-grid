@@ -15,8 +15,9 @@
   "theme": "modern",
   "font": "hei",
   "font_size": "m",
-  "script": "simp",
+  "script": "trad",
   "goal_level": 3,
   "highlight_up": true,
-  "drill_level": 3
+  "drill_level": 3,
+  "drill_pinyin": true
 }

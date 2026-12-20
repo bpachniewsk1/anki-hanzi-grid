@@ -228,7 +228,7 @@ def build(grid: grid_data.Grid, config: dict, now_ms: int, goal: dict | None, co
     legend = "".join(
         f"<span><i class='s{status}'></i>{name}</span>" for status, name in STATUS_NAMES.items() if status
     )
-    script = config.get("script", "simp")
+    script = config.get("script", "trad")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Chinese words · {escape(today)}</title>
